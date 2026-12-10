@@ -1,0 +1,344 @@
+<!DOCTYPE html>
+<html lang="es-MX">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Personalizador 3D · Kovanni Gorras</title>
+<meta name="description" content="Diseña tu gorra en 3D: elige silueta, tejido, más de 50 colores, bordado 3D, parches, textos y extras. Cotiza al instante y sin compra mínima.">
+<meta name="theme-color" content="#050505">
+<link rel="icon" href="assets/img/favicon.png" sizes="any">
+<link rel="apple-touch-icon" href="assets/img/apple-touch-icon.png">
+<link rel="stylesheet" href="assets/css/fonts.css">
+<link rel="stylesheet" href="assets/css/style.css">
+<link rel="stylesheet" href="assets/css/studio.css">
+</head>
+<body class="studio-page">
+
+<noscript>
+  <div style="padding:24px;text-align:center;background:#0a0a0c;border-bottom:1px solid #232326;color:#f4efe4;font-family:Inter,sans-serif">
+    El personalizador 3D necesita JavaScript para funcionar. Actívalo en tu navegador o
+    escríbenos por WhatsApp y diseñamos tu gorra contigo.
+  </div>
+</noscript>
+
+<header class="studio-bar">
+  <div class="studio-bar__left">
+    <a class="back-link" href="index.html" aria-label="Volver al inicio">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M19 12H5M12 19l-7-7 7-7"/></svg>
+      <span>Volver</span>
+    </a>
+    <a class="brand" href="index.html">
+      <span class="brand__mark"><img src="assets/img/logo-gold.png" alt="Kovanni Gorras"></span>
+      <span class="brand__text">
+        <span class="brand__name">Kovanni Gorras</span>
+        <span class="brand__tag">Estudio 3D</span>
+      </span>
+    </a>
+  </div>
+  <div class="studio-bar__right">
+    <button class="icon-btn" id="btn-random" type="button" title="Diseño sorpresa" aria-label="Diseño sorpresa">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M16 3h5v5M4 20L21 3M21 16v5h-5M15 15l6 6M4 4l5 5"/></svg>
+    </button>
+    <button class="icon-btn" id="btn-save" type="button" title="Guardar diseño" aria-label="Guardar diseño">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M19 21H5a2 2 0 01-2-2V5a2 2 0 012-2h11l5 5v11a2 2 0 01-2 2z"/><path d="M17 21v-8H7v8M7 3v5h8"/></svg>
+    </button>
+    <button class="icon-btn" id="btn-share" type="button" title="Compartir enlace" aria-label="Compartir diseño">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="18" cy="5" r="3"/><circle cx="6" cy="12" r="3"/><circle cx="18" cy="19" r="3"/><path d="M8.6 13.5l6.8 4M15.4 6.5l-6.8 4"/></svg>
+    </button>
+    <button class="icon-btn" id="btn-reset" type="button" title="Reiniciar diseño" aria-label="Reiniciar diseño">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 4v6h6"/><path d="M3.5 13a9 9 0 103-7.5L3 10"/></svg>
+    </button>
+    <button class="btn btn--gold btn--sm" id="btn-open-summary" type="button">
+      <span>Ver resumen</span>
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M14 5l7 7-7 7M21 12H3"/></svg>
+    </button>
+  </div>
+</header>
+
+<main class="studio">
+  <!-- ===================== ESCENARIO 3D ===================== -->
+  <section class="stage" aria-label="Vista previa 3D de la gorra">
+    <div id="canvas-holder"></div>
+
+    <div class="stage-top">
+      <div class="hud"><span class="hud__dot"></span><span id="hud-model">Snapback Clásica</span></div>
+    </div>
+
+    <div class="live-price" aria-live="polite">
+      <span>Total estimado</span>
+      <b id="live-price">$349<small>MXN</small></b>
+    </div>
+
+    <div class="stage-bottom">
+      <div class="view-switch" id="view-switch" role="group" aria-label="Vistas de cámara">
+        <button type="button" data-view="front" class="is-active">Frontal</button>
+        <button type="button" data-view="angle">3/4</button>
+        <button type="button" data-view="side">Lateral</button>
+        <button type="button" data-view="back">Trasera</button>
+        <button type="button" data-view="top">Superior</button>
+      </div>
+      <div class="stage-actions">
+        <button class="icon-btn" id="btn-rotate" type="button" title="Giro automático" aria-label="Giro automático">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12a9 9 0 11-3-6.7"/><path d="M21 3v6h-6"/></svg>
+        </button>
+        <button class="icon-btn" id="btn-shot" type="button" title="Descargar imagen del diseño" aria-label="Descargar imagen del diseño">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 9a2 2 0 012-2h1.2a2 2 0 001.7-.9l.8-1.2A2 2 0 0110.4 4h3.2a2 2 0 011.7.9l.8 1.2a2 2 0 001.7.9H19a2 2 0 012 2v9a2 2 0 01-2 2H5a2 2 0 01-2-2V9z"/><circle cx="12" cy="13" r="3.2"/></svg>
+        </button>
+      </div>
+    </div>
+  </section>
+
+  <!-- ===================== PANEL DE OPCIONES ===================== -->
+  <aside class="panel">
+    <div class="tabs" role="tablist" aria-label="Pasos de personalización">
+      <button class="tab is-active" data-tab="silueta" role="tab" type="button">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 14c0-6 12-6 12 0h6c1 0 1 2 0 2H3z"/><circle cx="9" cy="7.5" r="1.2"/></svg>
+        <span>Silueta</span>
+      </button>
+      <button class="tab" data-tab="tejido" role="tab" type="button">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 6h16M4 11h16M4 16h16M4 21h16"/><path d="M8 4v18M16 4v18"/></svg>
+        <span>Tejido</span>
+      </button>
+      <button class="tab" data-tab="color" role="tab" type="button">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><circle cx="9" cy="9" r="1.4" fill="currentColor" stroke="none"/><circle cx="15" cy="9" r="1.4" fill="currentColor" stroke="none"/><circle cx="9" cy="15" r="1.4" fill="currentColor" stroke="none"/><circle cx="15" cy="15" r="1.4" fill="currentColor" stroke="none"/></svg>
+        <span>Color</span>
+      </button>
+      <button class="tab" data-tab="diseno" role="tab" type="button">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3l2.6 6.6L21 12l-6.4 2.4L12 21l-2.6-6.6L3 12l6.4-2.4z"/></svg>
+        <span>Diseño</span>
+      </button>
+      <button class="tab" data-tab="extras" role="tab" type="button">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M20 12v8H4v-8M2 7h20v5H2zM12 22V7M12 7H7.5a2.5 2.5 0 010-5C11 2 12 7 12 7zM12 7h4.5a2.5 2.5 0 000-5C13 2 12 7 12 7z"/></svg>
+        <span>Extras</span>
+      </button>
+    </div>
+
+    <div class="panel-body">
+      <!-- ---------- PASO 1: SILUETA ---------- -->
+      <section class="panel-view" id="view-silueta">
+        <div class="group">
+          <div class="group__head">
+            <span class="group__title">1 · Elige la silueta</span>
+            <span class="group__hint">5 modelos</span>
+          </div>
+          <div class="opt-list" id="list-silhouette"></div>
+          <p class="hint-text">Todas las siluetas se producen desde una sola pieza. El precio mostrado es la base; el tejido y la aplicación se suman después.</p>
+        </div>
+      </section>
+
+      <!-- ---------- PASO 2: TEJIDO ---------- -->
+      <section class="panel-view" id="view-tejido" hidden>
+        <div class="group">
+          <div class="group__head">
+            <span class="group__title">2 · Textura y tejido</span>
+            <span class="group__hint">6 opciones</span>
+          </div>
+          <div class="opt-list" id="list-fabric"></div>
+          <p class="hint-text">El tejido cambia el brillo, la caída y la textura de la tela en el visor 3D.</p>
+        </div>
+      </section>
+
+      <!-- ---------- PASO 3: COLOR ---------- -->
+      <section class="panel-view" id="view-color" hidden>
+        <div class="group">
+          <div class="group__head">
+            <span class="group__title">3 · Zona a pintar</span>
+            <span class="group__hint" id="zone-active-name">Corona</span>
+          </div>
+          <div class="zones" id="zone-list"></div>
+        </div>
+
+        <div class="group">
+          <div class="group__head">
+            <span class="group__title">Paleta Kovanni · 54 tonos</span>
+            <button class="group__hint" id="btn-random-color" type="button" style="letter-spacing:.04em;cursor:pointer">Aleatorio</button>
+          </div>
+          <div id="palette" style="display:grid;gap:10px"></div>
+        </div>
+
+        <div class="group">
+          <div class="color-free">
+            <span class="color-free__label">
+              <b>Color libre</b>
+              <span id="hex-label">#0B0B0C</span>
+            </span>
+            <input type="color" id="custom-color" value="#0B0B0C" aria-label="Elegir color personalizado">
+          </div>
+        </div>
+
+        <div class="group">
+          <div class="group__head">
+            <span class="group__title">Combinaciones de la casa</span>
+          </div>
+          <div class="combos" id="combos"></div>
+        </div>
+      </section>
+
+      <!-- ---------- PASO 4: DISEÑO ---------- -->
+      <section class="panel-view" id="view-diseno" hidden>
+        <div class="group">
+          <div class="group__head">
+            <span class="group__title">Aplicación</span>
+            <span class="group__hint">Técnica</span>
+          </div>
+          <div class="opt-list" id="list-technique"></div>
+        </div>
+
+        <div class="group">
+          <div class="group__head">
+            <span class="group__title">Emblema frontal</span>
+            <span class="group__hint">6 opciones</span>
+          </div>
+          <div class="opt-list" id="grid-emblem" style="display:grid;grid-template-columns:repeat(3,1fr);gap:6px"></div>
+          <label class="upload" for="logo-upload">
+            <span class="upload__icon">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-8l-4-4m0 0L8 8m4-4v12"/></svg>
+            </span>
+            <span>
+              <b>Sube tu propio logo</b>
+              <span id="upload-name">PNG con fondo transparente o JPG</span>
+            </span>
+            <input type="file" id="logo-upload" accept="image/*" hidden>
+          </label>
+        </div>
+
+        <div class="group">
+          <div class="group__head">
+            <span class="group__title">Texto bordado</span>
+            <span class="group__hint">Hasta 18 caracteres</span>
+          </div>
+          <input class="input" id="inp-text" type="text" maxlength="18" placeholder="Tu nombre, equipo o frase" autocomplete="off">
+          <div class="field2">
+            <label for="sel-font">Tipografía</label>
+            <select class="select2" id="sel-font"></select>
+          </div>
+          <div class="field2">
+            <label>Color del hilo <b id="thread-hex"></b></label>
+            <div class="thread-row" id="thread-row"></div>
+          </div>
+        </div>
+
+        <div class="group">
+          <div class="group__head">
+            <span class="group__title">Ajuste del diseño</span>
+          </div>
+          <div class="field2">
+            <label for="range-scale">Tamaño <b id="val-scale">100%</b></label>
+            <input type="range" id="range-scale" min="60" max="140" value="100">
+          </div>
+          <div class="field2">
+            <label for="range-y">Posición vertical <b id="val-y">0%</b></label>
+            <input type="range" id="range-y" min="-30" max="30" value="0">
+          </div>
+          <div class="field2">
+            <label>Ubicación</label>
+            <div class="opt-list" id="placement-group" style="grid-template-columns:repeat(3,1fr);display:grid;gap:6px">
+              <button class="seg-btn opt" type="button" data-placement="izquierda" style="justify-content:center;padding:9px 4px"><span class="opt__name" style="font-size:10.5px;justify-content:center">Izquierda</span></button>
+              <button class="seg-btn opt is-active" type="button" data-placement="centro" style="justify-content:center;padding:9px 4px"><span class="opt__name" style="font-size:10.5px;justify-content:center">Centro</span></button>
+              <button class="seg-btn opt" type="button" data-placement="derecha" style="justify-content:center;padding:9px 4px"><span class="opt__name" style="font-size:10.5px;justify-content:center">Derecha</span></button>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- ---------- PASO 5: EXTRAS ---------- -->
+      <section class="panel-view" id="view-extras" hidden>
+        <div class="group">
+          <div class="group__head">
+            <span class="group__title">Extras</span>
+            <span class="group__hint">Opcional</span>
+          </div>
+          <div class="opt-list" id="list-extras"></div>
+        </div>
+
+        <div class="group">
+          <div class="group__head">
+            <span class="group__title">Talla y ajuste</span>
+          </div>
+          <div class="opt-list" id="list-size"></div>
+        </div>
+
+        <div class="group">
+          <div class="group__head">
+            <span class="group__title">Cantidad</span>
+            <span class="group__hint">Sin mínimo</span>
+          </div>
+          <div class="qty-row">
+            <div class="qty">
+              <button id="qty-minus" type="button" aria-label="Quitar una pieza">−</button>
+              <input id="qty-input" type="number" min="1" max="999" value="1" inputmode="numeric" aria-label="Cantidad de gorras">
+              <button id="qty-plus" type="button" aria-label="Agregar una pieza">+</button>
+            </div>
+            <span class="qty__note">Desde 1 pieza</span>
+          </div>
+          <div class="color-free" style="display:block">
+            <div class="price-lines">
+              <div class="price-line"><span>1 a 5 piezas</span><b>precio base</b></div>
+              <div class="price-line"><span>6 a 11 piezas</span><b>−10%</b></div>
+              <div class="price-line"><span>12 a 35 piezas</span><b>−18%</b></div>
+              <div class="price-line"><span>36 piezas o más</span><b>−25%</b></div>
+            </div>
+            <p class="hint-text" id="tier-hint" style="margin-top:8px"></p>
+          </div>
+        </div>
+      </section>
+    </div>
+
+    <!-- ---------- PIE: PRECIO ---------- -->
+    <div class="panel-foot">
+      <div class="price-lines">
+        <div class="price-line"><span>Precio unitario</span><b id="line-unit">$349 × 1</b></div>
+        <div class="price-line" id="line-discount" hidden><span id="line-discount-label">Mayoreo</span><b id="line-discount-value">−$0</b></div>
+        <div class="price-line price-line--total"><span>Total estimado</span><b id="line-total">$349<small>MXN</small></b></div>
+      </div>
+      <div class="panel-foot__actions">
+        <button class="btn btn--ghost" id="btn-summary-bottom" type="button">Resumen</button>
+        <button class="btn btn--gold" id="btn-whatsapp" type="button">
+          <svg viewBox="0 0 24 24" fill="currentColor"><path d="M12 2a9.9 9.9 0 00-8.5 15l-1.4 5.1 5.2-1.4A9.9 9.9 0 1012 2zm0 18a8 8 0 01-4.1-1.1l-.3-.2-3 .8.8-2.9-.2-.3A8 8 0 1112 20zm4.5-5.7c-.2-.1-1.4-.7-1.6-.8s-.4-.1-.5.1-.6.8-.7.9-.2.2-.4.1a6.5 6.5 0 01-3.2-2.8c-.2-.4.2-.4.6-1.2a.4.4 0 00-.1-.5l-.8-1.9c-.2-.5-.4-.4-.5-.4h-.5a1 1 0 00-.7.3 3 3 0 00-.9 2.2A5.2 5.2 0 008.4 13a11.8 11.8 0 004.5 4c1.9.7 2.4.6 2.9.5a2.7 2.7 0 001.8-1.3 2.2 2.2 0 00.2-1.3c-.1-.2-.2-.2-.4-.3z"/></svg>
+          <span>Cotizar</span>
+        </button>
+      </div>
+    </div>
+  </aside>
+</main>
+
+<!-- ===================== MODAL RESUMEN ===================== -->
+<div class="modal" id="modal" role="dialog" aria-modal="true" aria-labelledby="modal-title">
+  <div class="modal__card">
+    <div class="modal__head">
+      <div>
+        <p class="script">Kovanni Gorras</p>
+        <h3 id="modal-title">Tu diseño</h3>
+      </div>
+      <button class="icon-btn icon-btn--close" id="btn-close-modal" type="button" aria-label="Cerrar">✕</button>
+    </div>
+    <div class="modal__body">
+      <div class="modal__preview"><img id="modal-img" alt="Vista previa de tu gorra personalizada"></div>
+      <div class="spec">
+        <div class="spec__row"><span>Modelo</span><b id="spec-model">—</b></div>
+        <div class="spec__row"><span>Aplicación</span><b id="spec-tech">—</b></div>
+        <div class="spec__row"><span>Colores</span><b id="spec-colors">—</b></div>
+        <div class="spec__row"><span>Texto</span><b id="spec-text">—</b></div>
+        <div class="spec__row"><span>Extras</span><b id="spec-extras">—</b></div>
+        <div class="spec__row"><span>Talla y cantidad</span><b id="spec-size">—</b></div>
+        <div class="spec__row spec__row--total"><span>Total estimado</span><b id="spec-total">—</b></div>
+      </div>
+      <div class="modal__actions">
+        <button class="btn btn--ghost btn--sm" id="btn-download" type="button">Descargar PNG</button>
+        <button class="btn btn--ghost btn--sm" id="btn-copy" type="button">Copiar resumen</button>
+      </div>
+      <button class="btn btn--gold btn--wide" id="btn-whatsapp-modal" type="button">Enviar por WhatsApp</button>
+      <p class="modal__note">Precio estimado en pesos mexicanos. Confirmamos material y tiempo de entrega al recibir tu diseño. Envíos a todo México.</p>
+    </div>
+  </div>
+</div>
+
+<div class="toast" id="toast" role="status" aria-live="polite"><span id="toast-text">Listo</span></div>
+
+<script src="assets/vendor/three.min.js"></script>
+<script src="assets/vendor/OrbitControls.js"></script>
+<script src="assets/js/kovanni-data.js"></script>
+<script src="assets/js/cap-model.js"></script>
+<script src="assets/js/customizer.js"></script>
+</body>
+</html>

@@ -1,0 +1,714 @@
+/* ==========================================================================
+   KOVANNI GORRAS — Lógica del personalizador
+   ========================================================================== */
+(function () {
+  'use strict';
+
+  var D = window.KOVANNI;
+  var $ = function (sel, ctx) { return (ctx || document).querySelector(sel); };
+  var $$ = function (sel, ctx) { return Array.prototype.slice.call((ctx || document).querySelectorAll(sel)); };
+
+  var STORAGE_KEY = 'kovanni.diseno.v1';
+  var state = D.clone(D.defaultConfig);
+  var activeZone = 'crown';
+  var customLogo = null;
+  var lastQuote = D.quote(state);
+  var captureMode = false;
+
+  /* ======================================================================
+     Utilidades
+     ====================================================================== */
+  function money(n) {
+    return '$' + Number(n).toLocaleString('es-MX');
+  }
+  function hexNice(h) { return (h || '').toUpperCase(); }
+  function toast(msg) {
+    var t = $('#toast');
+    if (!t) return;
+    $('#toast-text').textContent = msg;
+    t.classList.add('is-visible');
+    clearTimeout(t._timer);
+    t._timer = setTimeout(function () { t.classList.remove('is-visible'); }, 2600);
+  }
+  function encodeState(s) {
+    return encodeURIComponent(JSON.stringify(s));
+  }
+  function decodeState(str) {
+    try {
+      var raw = decodeURIComponent(str);
+      var obj = JSON.parse(raw);
+      if (obj && obj.colors) return obj;
+    } catch (e) { /* ignora */ }
+    return null;
+  }
+
+  /* ======================================================================
+     Render de las opciones
+     ====================================================================== */
+  function renderSilhouettes() {
+    var box = $('#list-silhouette');
+    box.innerHTML = D.silhouettes.map(function (s) {
+      return '' +
+        '<button class="opt" data-sil="' + s.id + '" type="button">' +
+        '<span class="opt__icon"><svg viewBox="0 0 64 64" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linejoin="round" stroke-linecap="round">' + s.icon + '</svg></span>' +
+        '<span class="opt__body">' +
+        '<span class="opt__name">' + s.name + (s.tagline ? ' <em class="badge">' + s.tagline + '</em>' : '') + '</span>' +
+        '<span class="opt__desc">' + s.desc + '</span>' +
+        '</span>' +
+        '<span class="opt__price">' + money(s.price) + '</span>' +
+        '</button>';
+    }).join('');
+    $$('#list-silhouette .opt').forEach(function (b) {
+      b.addEventListener('click', function () { state.silhouette = b.dataset.sil; refresh(); });
+    });
+  }
+
+  function renderFabrics() {
+    var box = $('#list-fabric');
+    box.innerHTML = D.fabrics.map(function (f) {
+      return '' +
+        '<button class="opt" data-fab="' + f.id + '" type="button">' +
+        '<span class="opt__body">' +
+        '<span class="opt__name">' + f.name + '</span>' +
+        '<span class="opt__desc">' + f.desc + '</span>' +
+        '</span>' +
+        '<span class="opt__price">' + (f.price ? '+' + money(f.price) : 'Incluido') + '</span>' +
+        '</button>';
+    }).join('');
+    $$('#list-fabric .opt').forEach(function (b) {
+      b.addEventListener('click', function () { state.fabric = b.dataset.fab; refresh(); });
+    });
+  }
+
+  function renderZones() {
+    var box = $('#zone-list');
+    box.innerHTML = D.zones.map(function (z) {
+      return '<button class="zone" data-zone="' + z.id + '" type="button">' +
+        '<span>' + z.name + '</span><i data-swatch="' + z.id + '"></i></button>';
+    }).join('');
+    $$('#zone-list .zone').forEach(function (b) {
+      b.addEventListener('click', function () {
+        activeZone = b.dataset.zone;
+        syncColors();
+      });
+    });
+  }
+
+  function renderPalette() {
+    var box = $('#palette');
+    box.innerHTML = D.palette.map(function (family) {
+      return '<div class="family">' +
+        '<div class="family__name">' + family.name + '</div>' +
+        '<div class="swatches">' + family.colors.map(function (c) {
+          return '<button class="swatch' + (isLight(c.hex) ? ' is-light' : '') + '" type="button" data-hex="' + c.hex + '" title="' + c.name + '" aria-label="' + c.name + '" style="background:' + c.hex + '"></button>';
+        }).join('') + '</div></div>';
+    }).join('');
+    $$('#palette .swatch').forEach(function (b) {
+      b.addEventListener('click', function () { applyColor(b.dataset.hex); });
+    });
+  }
+
+  function renderCombos() {
+    var box = $('#combos');
+    box.innerHTML = D.combos.map(function (c) {
+      var dots = ['crown', 'front', 'visor', 'under'].map(function (k) {
+        return '<i style="background:' + c.colors[k] + '"></i>';
+      }).join('');
+      return '<button class="combo" type="button" data-combo="' + c.id + '">' +
+        '<span class="combo__dots">' + dots + '</span><span>' + c.name + '</span></button>';
+    }).join('');
+    $$('#combos .combo').forEach(function (b) {
+      b.addEventListener('click', function () {
+        var c = D.byId(D.combos, b.dataset.combo);
+        state.colors = Object.assign({}, c.colors);
+        state.thread = c.thread;
+        refresh();
+        toast('Combinación “' + c.name + '” aplicada');
+      });
+    });
+  }
+
+  function renderTechniques() {
+    var box = $('#list-technique');
+    box.innerHTML = D.techniques.map(function (t) {
+      return '' +
+        '<button class="opt" data-tech="' + t.id + '" type="button">' +
+        '<span class="opt__body">' +
+        '<span class="opt__name">' + t.name + '</span>' +
+        '<span class="opt__desc">' + t.desc + '</span>' +
+        '</span>' +
+        '<span class="opt__price">' + (t.price ? '+' + money(t.price) : 'Incluido') + '</span>' +
+        '</button>';
+    }).join('');
+    $$('#list-technique .opt').forEach(function (b) {
+      b.addEventListener('click', function () { state.technique = b.dataset.tech; refresh(); });
+    });
+  }
+
+  function renderEmblems() {
+    var box = $('#grid-emblem');
+    var items = D.emblems.map(function (e) {
+      return '<button class="opt" data-emblem="' + e.id + '" type="button" style="flex-direction:column;align-items:center;text-align:center;gap:6px;padding:10px 6px">' +
+        '<span class="opt__icon" style="width:44px;height:44px">' +
+        '<svg viewBox="0 0 64 64" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round">' + e.icon + '</svg></span>' +
+        '<span class="opt__name" style="font-size:10.5px;justify-content:center">' + e.name.replace(' Monograma', '').replace(' Kovanni', '') + '</span>' +
+        '</button>';
+    }).join('');
+    var upload = '<button class="opt" data-emblem="custom" type="button" style="flex-direction:column;align-items:center;text-align:center;gap:6px;padding:10px 6px">' +
+      '<span class="opt__icon" style="width:44px;height:44px"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-8l-4-4m0 0L8 8m4-4v12" stroke-linecap="round" stroke-linejoin="round"/></svg></span>' +
+      '<span class="opt__name" style="font-size:10.5px;justify-content:center">Tu logo</span></button>';
+    box.innerHTML = items + upload;
+
+    $$('#grid-emblem .opt').forEach(function (b) {
+      b.addEventListener('click', function () {
+        if (b.dataset.emblem === 'custom') {
+          $('#logo-upload').click();
+          return;
+        }
+        state.emblem = b.dataset.emblem;
+        refresh();
+      });
+    });
+  }
+
+  function renderFonts() {
+    var sel = $('#sel-font');
+    sel.innerHTML = D.fonts.map(function (f) {
+      return '<option value="' + f.id + '">' + f.name + '</option>';
+    }).join('');
+    sel.addEventListener('change', function () {
+      state.font = sel.value;
+      refresh();
+    });
+  }
+
+  function renderThreads() {
+    var box = $('#thread-row');
+    box.innerHTML = D.threads.map(function (h) {
+      return '<button class="thread' + (isLight(h) ? ' is-light' : '') + '" type="button" data-thread="' + h + '" style="background:' + h + '" aria-label="Hilo ' + h + '"></button>';
+    }).join('') + '<input type="color" id="thread-custom" value="' + state.thread + '" title="Otro color de hilo">';
+    $$('#thread-row .thread').forEach(function (b) {
+      b.addEventListener('click', function () { state.thread = b.dataset.thread; refresh(); });
+    });
+    $('#thread-custom').addEventListener('input', function (e) {
+      state.thread = e.target.value;
+      refresh();
+    });
+  }
+
+  function renderExtras() {
+    var box = $('#list-extras');
+    box.innerHTML = D.extras.map(function (e) {
+      return '<button class="toggle" data-extra="' + e.id + '" type="button">' +
+        '<span class="toggle__body"><b>' + e.name + '</b><span>' + e.desc + '</span></span>' +
+        '<span class="toggle__price">+' + money(e.price) + '</span>' +
+        '<span class="toggle__switch"></span>' +
+        '</button>';
+    }).join('');
+    $$('#list-extras .toggle').forEach(function (b) {
+      b.addEventListener('click', function () {
+        var id = b.dataset.extra;
+        state.extras[id] = !state.extras[id];
+        refresh();
+      });
+    });
+  }
+
+  function renderSizes() {
+    var box = $('#list-size');
+    box.innerHTML = D.sizes.map(function (s) {
+      return '<button class="opt" data-size="' + s.id + '" type="button">' +
+        '<span class="opt__body"><span class="opt__name">' + s.name + '</span>' +
+        '<span class="opt__desc">' + s.desc + '</span></span>' +
+        '<span class="opt__price">' + (s.price ? '+' + money(s.price) : 'Incluido') + '</span></button>';
+    }).join('');
+    $$('#list-size .opt').forEach(function (b) {
+      b.addEventListener('click', function () { state.size = b.dataset.size; refresh(); });
+    });
+  }
+
+  /* ======================================================================
+     Colores
+     ====================================================================== */
+  function applyColor(hex) {
+    state.colors[activeZone] = hex;
+    var picker = $('#custom-color');
+    if (picker) picker.value = hex;
+    refresh();
+  }
+
+  function isLight(hex) {
+    var h = hex.replace('#', '');
+    if (h.length === 3) h = h[0] + h[0] + h[1] + h[1] + h[2] + h[2];
+    var r = parseInt(h.slice(0, 2), 16), g = parseInt(h.slice(2, 4), 16), b = parseInt(h.slice(4, 6), 16);
+    return (0.299 * r + 0.587 * g + 0.114 * b) > 186;
+  }
+
+  function syncColors() {
+    $$('#zone-list .zone').forEach(function (b) {
+      b.classList.toggle('is-active', b.dataset.zone === activeZone);
+      var sw = $('[data-swatch="' + b.dataset.zone + '"]', b);
+      if (sw) sw.style.background = state.colors[b.dataset.zone];
+    });
+    var zoneName = D.byId(D.zones, activeZone).name;
+    var label = $('#zone-active-name');
+    if (label) label.textContent = zoneName;
+    var picker = $('#custom-color');
+    if (picker) picker.value = state.colors[activeZone];
+    if ($('#hex-label')) $('#hex-label').textContent = hexNice(state.colors[activeZone]);
+    $$('#palette .swatch').forEach(function (b) {
+      b.classList.toggle('is-active', b.dataset.hex.toLowerCase() === (state.colors[activeZone] || '').toLowerCase());
+    });
+  }
+
+  /* ======================================================================
+     Sincronización de UI
+     ====================================================================== */
+  function syncUI() {
+    $$('#list-silhouette .opt').forEach(function (b) { b.classList.toggle('is-active', b.dataset.sil === state.silhouette); });
+    $$('#list-fabric .opt').forEach(function (b) { b.classList.toggle('is-active', b.dataset.fab === state.fabric); });
+    $$('#list-technique .opt').forEach(function (b) { b.classList.toggle('is-active', b.dataset.tech === state.technique); });
+    $$('#grid-emblem .opt').forEach(function (b) { b.classList.toggle('is-active', b.dataset.emblem === state.emblem); });
+    $$('#list-extras .toggle').forEach(function (b) { b.classList.toggle('is-on', !!state.extras[b.dataset.extra]); });
+    $$('#list-size .opt').forEach(function (b) { b.classList.toggle('is-active', b.dataset.size === state.size); });
+    $$('#thread-row .thread').forEach(function (b) {
+      b.classList.toggle('is-active', (b.dataset.thread || '').toLowerCase() === (state.thread || '').toLowerCase());
+    });
+    if ($('#thread-hex')) $('#thread-hex').textContent = hexNice(state.thread);
+
+    var sil = D.byId(D.silhouettes, state.silhouette);
+    $('#hud-model').textContent = sil.name;
+    $('#qty-input').value = state.quantity;
+    $('#sel-font').value = state.font;
+    $('#inp-text').value = state.text;
+    $('#range-scale').value = Math.round(state.textScale * 100);
+    $('#range-y').value = Math.round(state.textY * 100);
+    $('#val-scale').textContent = Math.round(state.textScale * 100) + '%';
+    $('#val-y').textContent = Math.round(state.textY * 100) + '%';
+    $$('#placement-group .seg-btn').forEach(function (b) {
+      b.classList.toggle('is-active', b.dataset.placement === state.placement);
+    });
+    if (state.emblem === 'custom' && customLogo) {
+      $('#upload-name').textContent = 'Logotipo cargado';
+    }
+    syncColors();
+  }
+
+  function refresh() {
+    lastQuote = D.quote(state);
+    syncUI();
+    renderPrice();
+    window.KM.update(state);
+  }
+
+  function renderPrice() {
+    var q = lastQuote;
+    $('#live-price').innerHTML = money(q.total) + '<small>MXN</small>';
+    $('#line-unit').innerHTML = money(q.unit) + ' <span style="color:var(--muted-2)">× ' + q.qty + '</span>';
+    var discRow = $('#line-discount');
+    if (q.discountPct > 0) {
+      discRow.hidden = false;
+      $('#line-discount-label').textContent = 'Mayoreo −' + q.discountPct + '%';
+      $('#line-discount-value').textContent = '−' + money(q.discountAmount);
+    } else {
+      discRow.hidden = true;
+    }
+    $('#line-total').innerHTML = money(q.total) + '<small>MXN</small>';
+    $('#tier-hint').textContent = q.discountPct > 0
+      ? q.tier.label + ' · ahorras ' + money(q.discountAmount)
+      : (q.qty < 6 ? 'Suma 6 piezas y obtén 10% de descuento' : '');
+  }
+
+  /* ======================================================================
+     Resumen
+     ====================================================================== */
+  function summaryText() {
+    var q = lastQuote;
+    var sil = D.byId(D.silhouettes, state.silhouette);
+    var fab = D.byId(D.fabrics, state.fabric);
+    var tech = D.byId(D.techniques, state.technique);
+    var em = D.byId(D.emblems, state.emblem);
+    var size = D.byId(D.sizes, state.size);
+    var extras = D.extras.filter(function (e) { return state.extras[e.id]; }).map(function (e) { return e.name; });
+
+    var lines = [
+      'Hola Kovanni Gorras, quiero cotizar este diseño:',
+      '',
+      'Modelo: ' + sil.name,
+      'Tejido: ' + fab.name,
+      'Aplicación: ' + tech.name,
+      'Emblema: ' + (state.emblem === 'custom' ? 'Logotipo propio' : em.name) + (state.emblem !== 'ninguno' ? ' · hilo ' + hexNice(state.thread) : ''),
+      'Colores: corona ' + hexNice(state.colors.crown) + ' / frente ' + hexNice(state.colors.front) + ' / visera ' + hexNice(state.colors.visor) + ' / bajo visera ' + hexNice(state.colors.under),
+      'Texto: ' + (state.text.trim() ? '"' + state.text.trim() + '"' : 'sin texto'),
+      'Talla: ' + size.name,
+      'Extras: ' + (extras.length ? extras.join(', ') : 'ninguno'),
+      'Cantidad: ' + q.qty,
+      'Total estimado: ' + money(q.total) + ' MXN' + (q.discountPct ? ' (incluye ' + q.discountPct + '% de mayoreo)' : '')
+    ];
+    return lines.join('\n');
+  }
+
+  function whatsappUrl() {
+    return 'https://wa.me/' + D.brand.whatsapp + '?text=' + encodeURIComponent(summaryText());
+  }
+
+  function openModal() {
+    var q = lastQuote;
+    var img = window.KM.screenshot();
+    $('#modal-img').src = img;
+
+    var sil = D.byId(D.silhouettes, state.silhouette);
+    var tech = D.byId(D.techniques, state.technique);
+    var em = D.byId(D.emblems, state.emblem);
+    var extras = D.extras.filter(function (e) { return state.extras[e.id]; }).map(function (e) { return e.name; });
+
+    $('#spec-model').textContent = sil.name + ' · ' + D.byId(D.fabrics, state.fabric).name;
+    $('#spec-tech').textContent = tech.name + ' · ' + (state.emblem === 'custom' ? 'logo propio' : em.name);
+    $('#spec-colors').textContent = hexNice(state.colors.crown) + ' / ' + hexNice(state.colors.front) + ' / ' + hexNice(state.colors.visor);
+    $('#spec-text').textContent = state.text.trim() ? '"' + state.text.trim() + '"' : '—';
+    $('#spec-extras').textContent = extras.length ? extras.join(', ') : 'Sin extras';
+    $('#spec-size').textContent = D.byId(D.sizes, state.size).name + ' × ' + q.qty;
+    $('#spec-total').textContent = money(q.total) + ' MXN';
+
+    $('#modal').classList.add('is-open');
+    document.body.style.overflow = 'hidden';
+  }
+  function closeModal() {
+    $('#modal').classList.remove('is-open');
+    document.body.style.overflow = '';
+  }
+
+  /* ======================================================================
+     Compartir / guardar
+     ====================================================================== */
+  function shareLink() {
+    var base = location.origin + location.pathname;
+    var url = base + '#d=' + encodeState(state);
+    if (navigator.clipboard && navigator.clipboard.writeText) {
+      navigator.clipboard.writeText(url).then(function () {
+        toast('Enlace del diseño copiado');
+      }, function () {
+        prompt('Copia el enlace de tu diseño:', url);
+      });
+    } else {
+      prompt('Copia el enlace de tu diseño:', url);
+    }
+    history.replaceState(null, '', '#d=' + encodeState(state));
+  }
+
+  function saveDesign() {
+    try {
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+      toast('Diseño guardado en este navegador');
+    } catch (e) {
+      toast('No se pudo guardar el diseño');
+    }
+  }
+
+  function loadDesign() {
+    try {
+      var raw = localStorage.getItem(STORAGE_KEY);
+      if (!raw) return false;
+      var obj = JSON.parse(raw);
+      if (!obj || !obj.colors) return false;
+      state = mergeState(obj);
+      return true;
+    } catch (e) { return false; }
+  }
+
+  function mergeState(obj) {
+    var base = D.clone(D.defaultConfig);
+    var s = Object.assign(base, obj);
+    s.colors = Object.assign({}, D.defaultConfig.colors, obj.colors || {});
+    s.extras = Object.assign({}, D.defaultConfig.extras, obj.extras || {});
+    s.quantity = Math.max(1, Math.min(999, parseInt(obj.quantity, 10) || 1));
+    return s;
+  }
+
+  function downloadImage() {
+    var img = window.KM.screenshot();
+    var a = document.createElement('a');
+    a.href = img;
+    a.download = 'kovanni-' + state.silhouette + '-' + Date.now() + '.png';
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+    toast('Imagen del diseño descargada');
+  }
+
+  function randomDesign() {
+    function pick(arr) { return arr[Math.floor(Math.random() * arr.length)]; }
+    var flat = D.palette.reduce(function (acc, f) { return acc.concat(f.colors); }, []);
+    state.silhouette = pick(D.silhouettes).id;
+    state.fabric = pick(D.fabrics).id;
+    state.technique = pick(['bordado3d', 'bordado3d', 'bordado', 'pvc', 'dtf']);
+    state.emblem = pick(['monograma', 'corona', 'firma', 'estrella']);
+    var base = pick(flat).hex;
+    var accent = Math.random() > 0.45 ? pick(flat).hex : '#C9A227';
+    state.colors = {
+      crown: base,
+      front: Math.random() > 0.55 ? accent : base,
+      visor: Math.random() > 0.5 ? accent : base,
+      under: Math.random() > 0.5 ? accent : '#C9A227',
+      details: '#C9A227',
+      strap: base
+    };
+    state.thread = isLight(base) ? '#0B0B0C' : (Math.random() > 0.6 ? '#F3EFE6' : '#C9A227');
+    state.text = '';
+    refresh();
+    window.KM.setView('angle');
+    toast('Diseño sorpresa generado');
+  }
+
+  function resetAll() {
+    state = D.clone(D.defaultConfig);
+    customLogo = null;
+    window.KM.setLogo(null);
+    $('#upload-name').textContent = 'PNG con fondo transparente o JPG';
+    refresh();
+    window.KM.setView('front');
+    toast('Diseño reiniciado');
+  }
+
+  /* ======================================================================
+     Pestañas
+     ====================================================================== */
+  function initTabs() {
+    $$('.tab').forEach(function (tab) {
+      tab.addEventListener('click', function () {
+        $$('.tab').forEach(function (t) { t.classList.toggle('is-active', t === tab); });
+        $$('.panel-view').forEach(function (v) {
+          v.hidden = v.id !== 'view-' + tab.dataset.tab;
+        });
+        $('.panel-body').scrollTop = 0;
+      });
+    });
+  }
+
+  /* ======================================================================
+     Eventos
+     ====================================================================== */
+  function initEvents() {
+    // Vistas de cámara
+    $$('#view-switch button').forEach(function (b) {
+      b.addEventListener('click', function () {
+        $$('#view-switch button').forEach(function (x) { x.classList.toggle('is-active', x === b); });
+        window.KM.setView(b.dataset.view);
+      });
+    });
+
+    $('#btn-rotate').addEventListener('click', function () {
+      var on = window.KM.toggleAutoRotate();
+      this.classList.toggle('is-on', on);
+    });
+
+    $('#btn-shot').addEventListener('click', downloadImage);
+
+    // Color libre
+    $('#custom-color').addEventListener('input', function (e) {
+      applyColor(e.target.value);
+    });
+    $('#btn-random-color').addEventListener('click', function () {
+      var flat = D.palette.reduce(function (acc, f) { return acc.concat(f.colors); }, []);
+      applyColor(flat[Math.floor(Math.random() * flat.length)].hex);
+    });
+
+    // Texto
+    $('#inp-text').addEventListener('input', function (e) {
+      state.text = e.target.value.slice(0, 18);
+      if (e.target.value.length > 18) e.target.value = state.text;
+      refresh();
+    });
+    $$('#placement-group .seg-btn').forEach(function (b) {
+      b.addEventListener('click', function () {
+        state.placement = b.dataset.placement;
+        refresh();
+      });
+    });
+    $('#range-scale').addEventListener('input', function (e) {
+      state.textScale = parseInt(e.target.value, 10) / 100;
+      refresh();
+    });
+    $('#range-y').addEventListener('input', function (e) {
+      state.textY = parseInt(e.target.value, 10) / 100;
+      refresh();
+    });
+
+    // Logo
+    $('#logo-upload').addEventListener('change', function (e) {
+      var file = e.target.files && e.target.files[0];
+      if (!file) return;
+      var reader = new FileReader();
+      reader.onload = function (ev) {
+        var img = new Image();
+        img.onload = function () {
+          customLogo = img;
+          state.emblem = 'custom';
+          window.KM.setLogo(img);
+          $('#upload-name').textContent = file.name.length > 24 ? file.name.slice(0, 22) + '…' : file.name;
+          refresh();
+          toast('Logotipo cargado: se aplica al frente');
+        };
+        img.src = ev.target.result;
+      };
+      reader.readAsDataURL(file);
+    });
+
+    // Cantidad
+    $('#qty-minus').addEventListener('click', function () {
+      state.quantity = Math.max(1, state.quantity - 1);
+      refresh();
+    });
+    $('#qty-plus').addEventListener('click', function () {
+      state.quantity = Math.min(999, state.quantity + 1);
+      refresh();
+    });
+    $('#qty-input').addEventListener('change', function (e) {
+      state.quantity = Math.max(1, Math.min(999, parseInt(e.target.value, 10) || 1));
+      refresh();
+    });
+
+    // Barra y acciones
+    $('#btn-reset').addEventListener('click', resetAll);
+    $('#btn-random').addEventListener('click', randomDesign);
+    $('#btn-save').addEventListener('click', saveDesign);
+    $('#btn-share').addEventListener('click', shareLink);
+    $('#btn-open-summary').addEventListener('click', openModal);
+    $('#btn-summary-bottom').addEventListener('click', openModal);
+    $('#btn-close-modal').addEventListener('click', closeModal);
+    $('#modal').addEventListener('click', function (e) {
+      if (e.target === this) closeModal();
+    });
+    document.addEventListener('keydown', function (e) {
+      if (e.key === 'Escape') closeModal();
+    });
+
+    $('#btn-download').addEventListener('click', downloadImage);
+    $('#btn-whatsapp').addEventListener('click', function () {
+      window.open(whatsappUrl(), '_blank');
+    });
+    $('#btn-whatsapp-modal').addEventListener('click', function () {
+      window.open(whatsappUrl(), '_blank');
+    });
+    $('#btn-copy').addEventListener('click', function () {
+      if (navigator.clipboard && navigator.clipboard.writeText) {
+        navigator.clipboard.writeText(summaryText()).then(function () { toast('Resumen copiado al portapapeles'); });
+      } else {
+        prompt('Resumen del diseño:', summaryText());
+      }
+    });
+
+    // Teclas de cámara
+    document.addEventListener('keydown', function (e) {
+      if (e.target.tagName === 'INPUT' || e.target.tagName === 'TEXTAREA' || e.target.tagName === 'SELECT') return;
+      var map = { 1: 'front', 2: 'angle', 3: 'side', 4: 'back', 5: 'top' };
+      if (map[e.key]) {
+        $$('#view-switch button').forEach(function (x) { x.classList.toggle('is-active', x.dataset.view === map[e.key]); });
+        window.KM.setView(map[e.key]);
+      }
+    });
+  }
+
+  /* ======================================================================
+     Modo captura (imágenes del catálogo)
+     ====================================================================== */
+  function initCapture(params) {
+    var shotId = params.get('captura');
+    captureMode = true;
+    document.body.classList.add('capture');
+    var shot = null;
+    D.shots.forEach(function (s) { if (s.id === shotId) shot = s; });
+    if (shot) state = mergeState(D.clone(shot.cfg));
+    var view = params.get('vista') || 'angle';
+    refresh();
+    window.KM.setView(view, true);
+    window.KM.toggleAutoRotate(false);
+    if (params.get('fondo') === 'limpio') {
+      document.body.classList.add('capture-clean');
+      window.KM.setStudio(false);
+    }
+    setTimeout(function () {
+      document.documentElement.setAttribute('data-ready', '1');
+      document.title = 'READY ' + shotId;
+    }, 700);
+  }
+
+  /* ======================================================================
+     Arranque
+     ====================================================================== */
+  function boot() {
+    var params = new URLSearchParams(location.search);
+
+    $('#year') && ($('#year').textContent = new Date().getFullYear());
+
+    renderSilhouettes();
+    renderFabrics();
+    renderZones();
+    renderPalette();
+    renderCombos();
+    renderTechniques();
+    renderEmblems();
+    renderFonts();
+    renderThreads();
+    renderExtras();
+    renderSizes();
+    initTabs();
+    initEvents();
+
+    // Estado inicial: enlace > guardado > predeterminado
+    var hash = location.hash;
+    if (hash.indexOf('#d=') === 0) {
+      var decoded = decodeState(hash.slice(3));
+      if (decoded) state = mergeState(decoded);
+    } else if (!params.get('captura') && loadDesign()) {
+      // diseño guardado
+    }
+
+    var disenoParam = params.get('diseno');
+    if (disenoParam) {
+      D.shots.forEach(function (s) {
+        if (s.id === disenoParam) state = mergeState(D.clone(s.cfg));
+      });
+    }
+
+    var silParam = params.get('silueta');    if (silParam) {
+      var ok = D.silhouettes.some(function (s) { return s.id === silParam; });
+      if (ok) state.silhouette = silParam;
+    }
+    var colorParam = params.get('combo');
+    if (colorParam) {
+      D.combos.forEach(function (c) {
+        if (c.id === colorParam) {
+          state.colors = Object.assign({}, c.colors);
+          state.thread = c.thread;
+        }
+      });
+    }
+
+    window.KM.init($('#canvas-holder'));
+
+    if (params.get('captura')) {
+      initCapture(params);
+      return;
+    }
+
+    refresh();
+    window.KM.setView('angle', true);
+    setTimeout(function () { window.KM.resize(); }, 60);
+
+    var tabParam = params.get('tab');
+    if (tabParam) {
+      var tabBtn = document.querySelector('.tab[data-tab="' + tabParam + '"]');
+      if (tabBtn) tabBtn.click();
+    }
+    if (params.get('resumen')) {
+      setTimeout(openModal, 500);
+    }
+  }
+
+  if (document.readyState === 'loading') {
+    document.addEventListener('DOMContentLoaded', boot);
+  } else {
+    boot();
+  }
+})();
