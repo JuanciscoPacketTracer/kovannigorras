@@ -13,8 +13,8 @@
     email: 'kovannigorras@gmail.com',
     instagram: '@kovanni_gorras',
     instagramUrl: 'https://instagram.com/kovanni_gorras',
-    whatsapp: '526731234567',            // ← Cambia por el número real (52 + 10 dígitos)
-    whatsappLabel: '+52 673 123 4567',   // ← Texto visible del mismo número
+    whatsapp: '526731230000',            // ← Cambia por el número real (52 + 10 dígitos)
+    whatsappLabel: '+52 673 123 0000',   // ← Texto visible del mismo número
     hours: 'Lunes a sábado · 9:00 a 19:00 h',
     delivery: '2 días a 2 semanas según diseño y cantidad'
   };

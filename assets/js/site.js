@@ -130,7 +130,7 @@
         'Enviado desde kovannigorras.mx'
       ].filter(Boolean);
 
-      var phone = (brand && brand.whatsapp) || '526731234567';
+      var phone = (brand && brand.whatsapp) || '526731230000';
       window.open('https://wa.me/' + phone + '?text=' + encodeURIComponent(lines.join('\n')), '_blank');
     });
   }
