@@ -153,6 +153,30 @@ curl -X POST "https://tudominio.mx/api/disenos.php?action=save" \
 3. Permisos de escritura para el usuario de Apache en `api/data/`.
 4. Abre `https://tudominio/kovannigorras/`.
 
+### Publicado en GitHub Pages
+
+El sitio está en línea en:
+
+**https://juanciscopackettracer.github.io/kovannigorras/**
+
+El flujo [`.github/workflows/deploy.yml`](.github/workflows/deploy.yml) se dispara con cada
+`push` a `main` (o desde *Actions → Publicar en GitHub Pages → Run workflow*):
+
+1. copia `index.html`, `personalizador.html` y `assets/` a una carpeta `_site`;
+2. añade `.nojekyll` para que Pages no procese el sitio con Jekyll;
+3. sube el artefacto y lo publica con `actions/deploy-pages`.
+
+Detalles importantes de esta versión publicada:
+
+- **No se publica `api/`**: GitHub Pages solo sirve archivos estáticos y no ejecuta PHP. El
+  personalizador detecta el hosting estático y trabaja en modo local (los diseños se guardan en
+  el navegador, con su logo). Para tener guardado en servidor hay que publicar la carpeta
+  completa en un hosting con PHP, como se explica arriba.
+- Rutas **relativas**, así que funciona igual en la raíz del dominio o en un subdirectorio
+  (`/kovannigorras/`).
+- Para usar un dominio propio: *Settings → Pages → Custom domain* (y el registro CNAME que
+  indique GitHub).
+
 ### Dominio gratuito
 
 - **Subdominio gratuito:** DuckDNS (`tumarca.duckdns.org`), FreeDNS o No-IP apuntan a la IP
