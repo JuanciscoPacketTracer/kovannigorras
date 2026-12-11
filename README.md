@@ -177,6 +177,33 @@ Detalles importantes de esta versión publicada:
 - Para usar un dominio propio: *Settings → Pages → Custom domain* (y el registro CNAME que
   indique GitHub).
 
+### Código QR
+
+Tres versiones del mismo enlace, listas para imprimir o compartir:
+
+| Archivo | Uso |
+|---------|-----|
+| `assets/img/qr-kovannigorras.svg` | Vectorial, ideal para impresión grande (lonas, carteles) |
+| `assets/img/qr-kovannigorras.png` | 1176 px, máximo contraste, para pantalla o volantes |
+| `assets/img/qr-kovannigorras-marca.png` | Igual pero con el emblema Kovanni al centro |
+
+Los tres codifican **https://juanciscopackettracer.github.io/kovannigorras/** con corrección de
+errores alta (nivel H, 30 %), así que siguen funcionando con el logo al centro o con la
+impresión algo gastada. Se generaron con la librería `qrcode` de Python y se verificaron
+leyéndolos con un decodificador real (jsQR): los tres devuelven la URL exacta.
+
+Para regenerarlos si cambia el dominio, con Python:
+
+```bash
+pip install qrcode pillow
+python - <<'PY'
+import qrcode
+from qrcode.constants import ERROR_CORRECT_H
+url = "https://juanciscopackettracer.github.io/kovannigorras/"
+qrcode.make(url, error_correction=ERROR_CORRECT_H, box_size=24, border=4).save("qr.png")
+PY
+```
+
 ### Dominio gratuito
 
 - **Subdominio gratuito:** DuckDNS (`tumarca.duckdns.org`), FreeDNS o No-IP apuntan a la IP
