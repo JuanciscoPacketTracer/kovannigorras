@@ -78,6 +78,9 @@
         <button type="button" data-view="top">Superior</button>
       </div>
       <div class="stage-actions">
+        <button class="icon-btn" id="btn-surprise" type="button" title="Diseño sorpresa cada minuto" aria-label="Diseño sorpresa cada minuto" aria-pressed="false">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M12 7.5V12l3 1.8"/></svg>
+        </button>
         <button class="icon-btn" id="btn-rotate" type="button" title="Giro automático" aria-label="Giro automático">
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12a9 9 0 11-3-6.7"/><path d="M21 3v6h-6"/></svg>
         </button>
@@ -119,7 +122,7 @@
         <div class="group">
           <div class="group__head">
             <span class="group__title">1 · Elige la silueta</span>
-            <span class="group__hint">5 modelos</span>
+            <span class="group__hint" id="sil-count">5 modelos</span>
           </div>
           <div class="opt-list" id="list-silhouette"></div>
           <p class="hint-text">Todas las siluetas se producen desde una sola pieza. El precio mostrado es la base; el tejido y la aplicación se suman después.</p>
@@ -131,7 +134,7 @@
         <div class="group">
           <div class="group__head">
             <span class="group__title">2 · Textura y tejido</span>
-            <span class="group__hint">6 opciones</span>
+            <span class="group__hint" id="fab-count">8 opciones</span>
           </div>
           <div class="opt-list" id="list-fabric"></div>
           <p class="hint-text">El tejido cambia el brillo, la caída y la textura de la tela en el visor 3D.</p>
@@ -150,20 +153,29 @@
 
         <div class="group">
           <div class="group__head">
-            <span class="group__title">Paleta Kovanni · 54 tonos</span>
-            <button class="group__hint" id="btn-random-color" type="button" style="letter-spacing:.04em;cursor:pointer">Aleatorio</button>
+            <span class="group__title">Color libre · pega un código</span>
           </div>
-          <div id="palette" style="display:grid;gap:10px"></div>
+          <div class="color-free">
+            <span class="color-free__label">
+              <b>Zona actual</b>
+              <span id="hex-label">#0B0B0C</span>
+            </span>
+            <div class="hex-tools">
+              <input class="input hex-input" id="hex-input" type="text" maxlength="7" placeholder="#000000" aria-label="Código de color hexadecimal" autocomplete="off" spellcheck="false">
+              <button class="icon-btn" id="btn-copy-color" type="button" title="Copiar el color" aria-label="Copiar el color">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="12" height="12" rx="2"/><path d="M5 15V5a2 2 0 012-2h8"/></svg>
+              </button>
+              <input type="color" id="custom-color" value="#0B0B0C" aria-label="Elegir color personalizado">
+            </div>
+          </div>
         </div>
 
         <div class="group">
-          <div class="color-free">
-            <span class="color-free__label">
-              <b>Color libre</b>
-              <span id="hex-label">#0B0B0C</span>
-            </span>
-            <input type="color" id="custom-color" value="#0B0B0C" aria-label="Elegir color personalizado">
+          <div class="group__head">
+            <span class="group__title">Paleta Kovanni · <span id="tone-count">60</span> tonos</span>
+            <button class="group__hint" id="btn-random-color" type="button" style="letter-spacing:.04em;cursor:pointer">Aleatorio</button>
           </div>
+          <div id="palette" style="display:grid;gap:10px"></div>
         </div>
 
         <div class="group">
@@ -187,7 +199,7 @@
         <div class="group">
           <div class="group__head">
             <span class="group__title">Emblema frontal</span>
-            <span class="group__hint">6 opciones</span>
+            <span class="group__hint" id="emb-count">9 opciones</span>
           </div>
           <div class="opt-list" id="grid-emblem" style="display:grid;grid-template-columns:repeat(3,1fr);gap:6px"></div>
           <label class="upload" for="logo-upload">
@@ -223,8 +235,12 @@
             <span class="group__title">Ajuste del diseño</span>
           </div>
           <div class="field2">
-            <label for="range-scale">Tamaño <b id="val-scale">100%</b></label>
-            <input type="range" id="range-scale" min="60" max="140" value="100">
+            <label for="range-emblem">Tamaño del emblema / logo <b id="val-emblem">100%</b></label>
+            <input type="range" id="range-emblem" min="40" max="180" value="100">
+          </div>
+          <div class="field2">
+            <label for="range-scale">Tamaño del texto <b id="val-scale">100%</b></label>
+            <input type="range" id="range-scale" min="50" max="220" value="100">
           </div>
           <div class="field2">
             <label for="range-y">Posición vertical <b id="val-y">0%</b></label>
@@ -334,6 +350,27 @@
 </div>
 
 <div class="toast" id="toast" role="status" aria-live="polite"><span id="toast-text">Listo</span></div>
+
+<!-- ===================== MIS DISEÑOS ===================== -->
+<div class="modal" id="saved-modal" role="dialog" aria-modal="true" aria-labelledby="saved-title">
+  <div class="modal__card modal__card--wide">
+    <div class="modal__head">
+      <div>
+        <p class="script">Kovanni Gorras</p>
+        <h3 id="saved-title">Mis diseños</h3>
+      </div>
+      <button class="icon-btn icon-btn--close" id="btn-close-saved" type="button" aria-label="Cerrar">✕</button>
+    </div>
+    <div class="modal__body">
+      <div class="saved-save">
+        <input class="input" id="saved-name" type="text" maxlength="40" placeholder="Nombre del diseño (ej. Gorra para Alex)" autocomplete="off">
+        <button class="btn btn--gold btn--sm" id="btn-save-current" type="button">Guardar este diseño</button>
+      </div>
+      <div class="saved-grid" id="saved-grid"></div>
+      <p class="saved-note" id="saved-status"></p>
+    </div>
+  </div>
+</div>
 
 <script src="assets/vendor/three.min.js"></script>
 <script src="assets/vendor/OrbitControls.js"></script>

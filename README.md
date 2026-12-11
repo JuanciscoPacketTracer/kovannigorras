@@ -10,13 +10,16 @@ estudio de personalización 3D que funciona en el navegador.
 kovannigorras/
 ├── index.html                  Página principal: marca, proceso, modelos, precios, FAQ, contacto
 ├── personalizador.html         Estudio 3D (aplicación de una sola pantalla)
+├── api/
+│   ├── disenos.php             API opcional para guardar diseños en el servidor (sin login)
+│   └── data/                   Diseños guardados (protegido con .htaccess)
 ├── assets/
 │   ├── css/
 │   │   ├── fonts.css           Tipografías locales (Inter, Oswald, Bebas Neue, Playfair, Great Vibes)
 │   │   ├── style.css           Sistema de diseño del sitio informativo
 │   │   └── studio.css          Estilos del personalizador
 │   ├── fonts/                  Archivos .woff2
-│   ├── img/                    Logotipo, imágenes de producto y portada social
+│   ├── img/                    Logotipo, imágenes de producto, emblemas y portada social
 │   ├── js/
 │   │   ├── kovanni-data.js     Catálogo, paleta, precios y datos de contacto  ← editar aquí
 │   │   ├── cap-model.js        Motor 3D (Three.js) y bordado dibujado en canvas
@@ -34,14 +37,18 @@ El personalizador permite combinar:
 
 | Paso | Opciones |
 |------|----------|
-| Silueta | Snapback, Dad Hat, Trucker, Runner 5 paneles y Vintage (5 modelos) |
-| Tejido | Gabardina, sarga, lona, pana, mezclilla y malla técnica |
+| Silueta | Snapback, Dad Hat, Trucker, Runner, Vintage, Fitted, Camper, Short Brim, Bucket y Corduroy (10 modelos) |
+| Tejido | Gabardina, sarga, lona, pana, mezclilla, malla técnica, mezcla de lana y ripstop (8) |
 | Color | 6 zonas (corona, frente, visera, bajo visera, botón/ojales, broche) × 54 tonos + color libre |
-| Diseño | Bordado 3D, bordado plano, parche PVC, estampado DTF o sin aplicación; 5 emblemas, logo propio, texto, tipografía, hilo, tamaño y posición |
+| Diseño | Bordado 3D, bordado plano, parche PVC, estampado DTF o sin aplicación; 9 emblemas (incluye sello UAdeO, logo ISOF y sus monogramas), logo propio, texto, tipografía, hilo, tamaño y posición |
 | Extras | Parche lateral, nombre trasero, bolsa, caja regalo, talla y cantidad |
 
 El precio se recalcula en tiempo real, con descuentos por volumen (10 %, 18 % y 25 %).
-Cada diseño se puede guardar en el navegador, compartir por enlace y enviar por WhatsApp.
+Cada diseño se puede guardar en una lista (con su logo), compartir por enlace y enviar por WhatsApp.
+
+**Modo sorpresa:** el botón del reloj en el escenario genera un diseño aleatorio nuevo cada minuto
+(silueta, tejido, técnica, colores, emblema y extras). Se detiene solo en cuanto tocas cualquier
+opción, para no borrar lo que estabas armando.
 
 ## Cambiar datos del negocio
 
@@ -70,10 +77,16 @@ El personalizador acepta:
 |-----------|---------|--------|
 | `silueta` | `?silueta=trucker` | Abre con ese modelo |
 | `combo` | `?combo=navy` | Aplica una combinación de color |
+| `tecnica` | `?tecnica=pvc` | Fija la técnica de aplicación |
+| `emblema` | `?emblema=corona` | Fija el emblema frontal |
+| `texto` | `?texto=SINALOA` | Escribe el texto bordado |
+| `hilo` | `?hilo=%23C9A227` | Color del hilo (hex codificado) |
 | `diseno` | `?diseno=shot-olive` | Carga un diseño de demostración |
 | `tab` | `?tab=color` | Abre una pestaña concreta |
 | `resumen` | `?resumen=1` | Muestra el resumen de cotización |
+| `sorpresa` | `?sorpresa=1` | Arranca el modo sorpresa (un diseño aleatorio cada minuto) |
 | `captura` | `?captura=shot-navy&vista=angle&fondo=limpio` | Modo fotografía: oculta la interfaz y deja solo la gorra sobre fondo transparente |
+| `captura=propio` | `?captura=propio&emblema=firma&tecnica=pvc` | Modo fotografía conservando el diseño indicado por los demás parámetros |
 
 El modo `captura` se usó para generar las imágenes del catálogo con Chrome en modo headless
 (`--default-background-color=00000000`).
@@ -85,6 +98,74 @@ El modo `captura` se usó para generar las imágenes del catálogo con Chrome en
   dibuja en un canvas 2D que se proyecta sobre la corona.
 - El sitio no usa frameworks ni proceso de compilación.
 - El formulario de contacto no guarda datos: redacta un mensaje y abre WhatsApp.
+
+
+
+## Guardar diseños: local, servidor y sin login
+
+Los diseños se pueden guardar de dos formas, y la web elige sola la mejor disponible:
+
+1. **En el navegador (siempre).** La lista «Mis diseños» vive en `localStorage` e incluye el
+   logotipo subido, así que al recargar el diseño vuelve completo. Es la opción que funciona
+   sin servidor y también en local.
+2. **En el servidor (si hay PHP).** Si `api/disenos.php` responde, cada diseño se copia también
+   al servidor y se recupera al abrir la lista, incluso si se borran los datos del navegador.
+
+### ¿Hace falta base de datos?
+
+No para este volumen. La API guarda **un archivo JSON por diseño** dentro de `api/data/` y un
+índice por colección. Es suficiente para cientos de diseños, no requiere instalar nada y se
+respalda copiando la carpeta. Cuando el proyecto crezca (miles de diseños, búsquedas, cuentas)
+se cambia la capa de almacenamiento por SQLite o MySQL sin tocar la interfaz.
+
+### Cómo funciona sin login
+
+- Al entrar, el navegador genera un **token aleatorio** (`kovanni.token` en `localStorage`).
+- Ese token hace de llave de la colección: `list` y `delete` solo responden con él.
+- El `id` de cada diseño es aleatorio y sirve para verlo/compartirlo, nadie más lo puede listar.
+- No se guardan datos personales ni contraseñas. Si el usuario borra el token, pierde la lista
+  del servidor (pero conserva los enlaces de los diseños que haya compartido).
+
+### Endpoints
+
+| Acción | Método | Uso |
+|--------|--------|-----|
+| `ping` | GET | Comprobar que la API responde |
+| `save` | POST `{token, name, cfg, logo, thumb}` | Guardar un diseño |
+| `list` | GET `?token=...` | Listar los diseños de esa colección |
+| `get` | GET `?id=...` | Descargar un diseño completo (también para enlaces compartidos) |
+| `delete` | POST `{token, id}` | Borrar un diseño |
+
+Ejemplo de prueba:
+
+```bash
+curl "https://tudominio.mx/api/disenos.php?action=ping"
+curl -X POST "https://tudominio.mx/api/disenos.php?action=save" \
+     -H "Content-Type: application/json" \
+     -d '{"token":"t1234567890","name":"Prueba","cfg":{"silhouette":"snapback"}}'
+```
+
+### Publicarlo en tu servidor
+
+1. Copia la carpeta completa al directorio público (en AppServ: `C:\AppServ\www\kovannigorras`).
+2. Requisitos: Apache o Nginx. PHP 7.4+ **solo** para la API; sin PHP el personalizador sigue
+   funcionando y guarda en el navegador.
+3. Permisos de escritura para el usuario de Apache en `api/data/`.
+4. Abre `https://tudominio/kovannigorras/`.
+
+### Dominio gratuito
+
+- **Subdominio gratuito:** DuckDNS (`tumarca.duckdns.org`), FreeDNS o No-IP apuntan a la IP
+  pública de tu servidor. Gratis, pero la URL no es tan corta.
+- **Sin abrir puertos (recomendado si tu ISP usa CGNAT):** Cloudflare Tunnel publica el Apache
+  local en un hostname HTTPS propio, con el plan gratuito de Cloudflare. No hace falta IP fija
+  ni abrir el 80.
+- **Dominio propio:** un `.com` cuesta ~200–400 MXN al año; los dominios «gratis» tipo Freenom
+  ya no son una opción fiable. Para un proyecto escolar, subdominio gratuito + Cloudflare es lo
+  más rápido y estable.
+
+> La API es intencionalmente simple. Para producción conviene añadir HTTPS, límite de tamaño,
+> copias de seguridad de `api/data/` y, si crece, pasar a una base de datos.
 
 ## Créditos
 

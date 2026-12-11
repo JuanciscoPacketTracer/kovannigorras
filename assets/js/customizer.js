@@ -13,6 +13,7 @@
   var activeZone = 'crown';
   var customLogo = null;
   var lastQuote = D.quote(state);
+  var surpriseTimer = null;
   var captureMode = false;
 
   /* ======================================================================
@@ -47,12 +48,13 @@
      ====================================================================== */
   function renderSilhouettes() {
     var box = $('#list-silhouette');
+    if ($('#sil-count')) $('#sil-count').textContent = D.silhouettes.length + ' modelos';
     box.innerHTML = D.silhouettes.map(function (s) {
       return '' +
         '<button class="opt" data-sil="' + s.id + '" type="button">' +
         '<span class="opt__icon"><svg viewBox="0 0 64 64" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linejoin="round" stroke-linecap="round">' + s.icon + '</svg></span>' +
         '<span class="opt__body">' +
-        '<span class="opt__name">' + s.name + (s.tagline ? ' <em class="badge">' + s.tagline + '</em>' : '') + '</span>' +
+        '<span class="opt__name">' + s.name + '</span>' +
         '<span class="opt__desc">' + s.desc + '</span>' +
         '</span>' +
         '<span class="opt__price">' + money(s.price) + '</span>' +
@@ -65,6 +67,7 @@
 
   function renderFabrics() {
     var box = $('#list-fabric');
+    if ($('#fab-count')) $('#fab-count').textContent = D.fabrics.length + ' opciones';
     box.innerHTML = D.fabrics.map(function (f) {
       return '' +
         '<button class="opt" data-fab="' + f.id + '" type="button">' +
@@ -96,11 +99,15 @@
 
   function renderPalette() {
     var box = $('#palette');
+    if ($('#tone-count')) {
+      var total = D.palette.reduce(function (n, f) { return n + f.colors.length; }, 0);
+      $('#tone-count').textContent = total;
+    }
     box.innerHTML = D.palette.map(function (family) {
       return '<div class="family">' +
         '<div class="family__name">' + family.name + '</div>' +
         '<div class="swatches">' + family.colors.map(function (c) {
-          return '<button class="swatch' + (isLight(c.hex) ? ' is-light' : '') + '" type="button" data-hex="' + c.hex + '" title="' + c.name + '" aria-label="' + c.name + '" style="background:' + c.hex + '"></button>';
+          return '<button class="swatch' + (isLight(c.hex) ? ' is-light' : '') + '" type="button" data-hex="' + c.hex + '" title="' + c.name + ' · ' + c.hex.toUpperCase() + '" aria-label="' + c.name + ' ' + c.hex + '" style="background:' + c.hex + '"></button>';
         }).join('') + '</div></div>';
     }).join('');
     $$('#palette .swatch').forEach(function (b) {
@@ -147,11 +154,18 @@
 
   function renderEmblems() {
     var box = $('#grid-emblem');
+    if ($('#emb-count')) $('#emb-count').textContent = (D.emblems.length + 1) + ' opciones';
     var items = D.emblems.map(function (e) {
-      return '<button class="opt" data-emblem="' + e.id + '" type="button" style="flex-direction:column;align-items:center;text-align:center;gap:6px;padding:10px 6px">' +
-        '<span class="opt__icon" style="width:44px;height:44px">' +
-        '<svg viewBox="0 0 64 64" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round">' + e.icon + '</svg></span>' +
-        '<span class="opt__name" style="font-size:10.5px;justify-content:center">' + e.name.replace(' Monograma', '').replace(' Kovanni', '') + '</span>' +
+      var icon;
+      if (e.text) {
+        icon = '<span style="font-family:var(--display);font-weight:600;font-size:15px;letter-spacing:.02em">' + e.text + '</span>';
+      } else {
+        icon = '<svg viewBox="0 0 64 64" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round">' + e.icon + '</svg>';
+      }
+      var label = e.name.replace(' Monograma', '').replace(' Corona Kovanni', 'Corona').replace(' Firma cursiva', 'Firma').replace(' Estrella Sinaloa', 'Estrella');
+      return '<button class="opt" data-emblem="' + e.id + '" type="button" title="' + e.desc + '" style="flex-direction:column;align-items:center;text-align:center;gap:6px;padding:10px 6px">' +
+        '<span class="opt__icon" style="width:44px;height:44px;padding:3px;overflow:hidden">' + icon + '</span>' +
+        '<span class="opt__name" style="font-size:10.5px;justify-content:center">' + label + '</span>' +
         '</button>';
     }).join('');
     var upload = '<button class="opt" data-emblem="custom" type="button" style="flex-direction:column;align-items:center;text-align:center;gap:6px;padding:10px 6px">' +
@@ -256,6 +270,8 @@
     var picker = $('#custom-color');
     if (picker) picker.value = state.colors[activeZone];
     if ($('#hex-label')) $('#hex-label').textContent = hexNice(state.colors[activeZone]);
+    var hi = $('#hex-input');
+    if (hi && document.activeElement !== hi) { hi.value = hexNice(state.colors[activeZone]); hi.classList.remove('is-error'); }
     $$('#palette .swatch').forEach(function (b) {
       b.classList.toggle('is-active', b.dataset.hex.toLowerCase() === (state.colors[activeZone] || '').toLowerCase());
     });
@@ -282,8 +298,10 @@
     $('#sel-font').value = state.font;
     $('#inp-text').value = state.text;
     $('#range-scale').value = Math.round(state.textScale * 100);
+    $('#range-emblem').value = Math.round((state.emblemScale || 1) * 100);
     $('#range-y').value = Math.round(state.textY * 100);
     $('#val-scale').textContent = Math.round(state.textScale * 100) + '%';
+    $('#val-emblem').textContent = Math.round((state.emblemScale || 1) * 100) + '%';
     $('#val-y').textContent = Math.round(state.textY * 100) + '%';
     $$('#placement-group .seg-btn').forEach(function (b) {
       b.classList.toggle('is-active', b.dataset.placement === state.placement);
@@ -353,6 +371,7 @@
   }
 
   function openModal() {
+    stopSurprise(true);
     var q = lastQuote;
     var img = window.KM.screenshot();
     $('#modal-img').src = img;
@@ -396,24 +415,336 @@
     history.replaceState(null, '', '#d=' + encodeState(state));
   }
 
-  function saveDesign() {
+  /* ======================================================================
+     Mis diseños — lista local + sincronización opcional con el servidor
+     ====================================================================== */
+  var DESIGNS_KEY = 'kovanni.disenos.v2';
+  var API_URL = 'api/disenos.php';
+  var sync = { enabled: false, token: null, busy: false };
+
+  function ensureToken() {
+    var t = null;
+    try { t = localStorage.getItem('kovanni.token'); } catch (e) { t = null; }
+    if (!t || !/^[A-Za-z0-9_-]{10,64}$/.test(t)) {
+      t = 't' + Math.random().toString(36).slice(2, 12) + Date.now().toString(36);
+      try { localStorage.setItem('kovanni.token', t); } catch (e) { /* sin token */ }
+    }
+    sync.token = t;
+  }
+
+  // En hosting estático (GitHub Pages, Netlify, etc.) no hay PHP: no se sondea la API
+  var STATIC_HOST = /(^|\.)github\.io$|(^|\.)pages\.dev$|(^|\.)netlify\.app$|(^|\.)vercel\.app$|(^|\.)gitlab\.io$/i;
+
+  function apiCheck() {
+    ensureToken();
+    if (STATIC_HOST.test(location.hostname) || location.protocol === 'file:') {
+      sync.enabled = false;
+      setSyncLabel();
+      return Promise.resolve(false);
+    }
+    return fetch(API_URL + '?action=ping', { cache: 'no-store' })
+      .then(function (r) { return r.ok ? r.json() : null; })
+      .then(function (j) { sync.enabled = !!(j && j.ok); setSyncLabel(); return sync.enabled; })
+      .catch(function () { sync.enabled = false; setSyncLabel(); return false; });
+  }
+
+  function setSyncLabel() {
+    var el = $('#saved-status');
+    if (!el) return;
+    el.textContent = sync.enabled
+      ? 'Sincronizado con el servidor: tus diseños se recuperan en cualquier dispositivo con este navegador.'
+      : 'Guardado solo en este navegador. Si borras sus datos se pierden; comparte el enlace para conservarlos.';
+    el.classList.toggle('is-sync', sync.enabled);
+  }
+
+  function readDesigns() {
     try {
-      localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
-      toast('Diseño guardado en este navegador');
+      var raw = localStorage.getItem(DESIGNS_KEY);
+      var arr = raw ? JSON.parse(raw) : [];
+      return Array.isArray(arr) ? arr : [];
+    } catch (e) { return []; }
+  }
+
+  function writeDesigns(list) {
+    try {
+      localStorage.setItem(DESIGNS_KEY, JSON.stringify(list));
+      return true;
     } catch (e) {
-      toast('No se pudo guardar el diseño');
+      return false;
     }
   }
 
-  function loadDesign() {
+  /* Convierte el diseño único de la versión anterior en una ficha de la lista */
+  function migrateLegacyDesign() {
     try {
       var raw = localStorage.getItem(STORAGE_KEY);
-      if (!raw) return false;
+      if (!raw) return;
       var obj = JSON.parse(raw);
-      if (!obj || !obj.colors) return false;
-      state = mergeState(obj);
-      return true;
-    } catch (e) { return false; }
+      if (obj && obj.colors && !readDesigns().length) {
+        writeDesigns([{
+          id: 'd' + Date.now(),
+          name: 'Diseño anterior',
+          date: Date.now(),
+          thumb: '',
+          cfg: obj,
+          logo: obj.logo || null
+        }]);
+      }
+      localStorage.removeItem(STORAGE_KEY);
+    } catch (e) { /* sin migración */ }
+  }
+
+  function applyLogoData(data, done) {
+    if (!data) {
+      customLogo = null;
+      state.logo = null;
+      window.KM.setLogo(null);
+      if (done) done();
+      return;
+    }
+    var img = new Image();
+    img.onload = function () {
+      customLogo = img;
+      window.KM.setLogo(img);
+      if (done) done();
+    };
+    img.onerror = function () {
+      customLogo = null;
+      window.KM.setLogo(null);
+      if (done) done();
+    };
+    img.src = data;
+  }
+
+  function openSaved() {
+    stopSurprise(true);
+    renderSaved();
+    $('#saved-modal').classList.add('is-open');
+    document.body.style.overflow = 'hidden';
+    var inp = $('#saved-name');
+    if (inp && !inp.value) inp.value = defaultDesignName();
+  }
+
+  function closeSaved() {
+    $('#saved-modal').classList.remove('is-open');
+    document.body.style.overflow = '';
+  }
+
+  function defaultDesignName() {
+    var sil = D.byId(D.silhouettes, state.silhouette);
+    return sil.name + (state.text ? ' · ' + state.text : '');
+  }
+
+  function saveCurrentDesign() {
+    var name = ($('#saved-name').value || '').trim() || defaultDesignName();
+    var thumb = '';
+    try { thumb = window.KM.thumbnail(260); } catch (e) { thumb = ''; }
+
+    var item = {
+      id: 'd' + Date.now() + Math.floor(Math.random() * 999),
+      name: name.slice(0, 40),
+      date: Date.now(),
+      thumb: thumb,
+      cfg: D.clone(state),
+      logo: state.logo || null
+    };
+
+    var list = readDesigns();
+    list.unshift(item);
+    if (list.length > 40) list = list.slice(0, 40);
+
+    if (!writeDesigns(list)) {
+      list[0].thumb = '';
+      if (!writeDesigns(list)) {
+        list[0].logo = null;
+        if (!writeDesigns(list)) {
+          toast('No hay espacio para guardar más diseños');
+          return;
+        }
+        toast('Guardado sin el logo: no hay espacio suficiente');
+        renderSaved();
+        pushRemote(list[0]);
+        return;
+      }
+      toast('Guardado sin miniatura: no hay espacio suficiente');
+      renderSaved();
+      pushRemote(list[0]);
+      return;
+    }
+
+    renderSaved();
+    toast('Diseño “' + item.name + '” guardado');
+    pushRemote(item);
+  }
+
+  function pushRemote(item) {
+    if (!sync.enabled) return;
+    fetch(API_URL + '?action=save', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        token: sync.token,
+        name: item.name,
+        cfg: item.cfg,
+        logo: item.logo || '',
+        thumb: item.thumb || ''
+      })
+    }).then(function (r) { return r.json(); }).then(function (j) {
+      if (j && j.ok && j.id) {
+        var list = readDesigns();
+        list.forEach(function (d) { if (d.id === item.id) d.sid = j.id; });
+        writeDesigns(list);
+        renderSaved();
+      }
+    }).catch(function () { /* sin conexión: queda local */ });
+  }
+
+  function loadSavedItem(id) {
+    var list = readDesigns();
+    var item = null;
+    list.forEach(function (d) { if (d.id === id) item = d; });
+    if (!item) return;
+    state = mergeState(item.cfg);
+    state.logo = item.logo || null;
+    applyLogoData(item.logo, function () {
+      refresh();
+      closeSaved();
+      toast('Diseño “' + item.name + '” cargado');
+    });
+  }
+
+  function loadRemoteItem(sid) {
+    fetch(API_URL + '?action=get&id=' + encodeURIComponent(sid), { cache: 'no-store' })
+      .then(function (r) { return r.json(); })
+      .then(function (j) {
+        if (!j || !j.ok || !j.item) { toast('No se pudo cargar el diseño'); return; }
+        state = mergeState(j.item.cfg);
+        state.logo = j.item.logo || null;
+        applyLogoData(state.logo, function () {
+          refresh();
+          closeSaved();
+          toast('Diseño “' + j.item.name + '” cargado del servidor');
+        });
+      })
+      .catch(function () { toast('Sin conexión con el servidor'); });
+  }
+
+  function overwriteSavedItem(id) {
+    var list = readDesigns();
+    var item = null;
+    list.forEach(function (d) { if (d.id === id) item = d; });
+    if (!item) return;
+
+    var thumb = '';
+    try { thumb = window.KM.thumbnail(260); } catch (e) { thumb = ''; }
+
+    item.cfg = D.clone(state);
+    item.logo = state.logo || null;
+    item.thumb = thumb;
+    item.date = Date.now();
+
+    if (!writeDesigns(list)) {
+      item.logo = null;
+      if (!writeDesigns(list)) {
+        toast('No hay espacio para actualizar este diseño');
+        return;
+      }
+    }
+    renderSaved();
+    toast('Diseño “' + item.name + '” actualizado');
+
+    if (item.sid && sync.enabled) {
+      fetch(API_URL + '?action=update', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          token: sync.token,
+          id: item.sid,
+          name: item.name,
+          cfg: item.cfg,
+          logo: item.logo || '',
+          thumb: item.thumb || ''
+        })
+      }).catch(function () { /* queda actualizado en local */ });
+    }
+  }
+
+  function deleteSavedItem(id) {
+    var list = readDesigns();
+    var item = null;
+    list.forEach(function (d) { if (d.id === id) item = d; });
+    list = list.filter(function (d) { return d.id !== id; });
+    writeDesigns(list);
+    if (item && item.sid && sync.enabled) {
+      fetch(API_URL + '?action=delete', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ token: sync.token, id: item.sid })
+      }).catch(function () { /* queda borrado en local */ });
+    }
+    renderSaved();
+    toast('Diseño eliminado');
+  }
+
+  function deleteRemoteItem(sid) {
+    fetch(API_URL + '?action=delete', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ token: sync.token, id: sid })
+    }).then(function () { renderSaved(); toast('Diseño eliminado del servidor'); })
+      .catch(function () { toast('Sin conexión con el servidor'); });
+  }
+
+  function escapeAttr(s) {
+    return String(s).replace(/[&<>"']/g, function (c) {
+      return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c];
+    });
+  }
+
+  function savedCard(d, isRemote) {
+    var date = new Date(d.date || Date.now());
+    var dateStr = date.toLocaleDateString('es-MX', { day: '2-digit', month: 'short', year: 'numeric' });
+    var thumb = d.thumb
+      ? '<img class="saved-card__thumb" src="' + d.thumb + '" alt="">'
+      : '<div class="saved-card__thumb" style="display:grid;place-items:center;color:#3a3a3f;font-size:10px">sin vista previa</div>';
+    var key = isRemote ? 'srv:' + d.id : d.id;
+    return '<article class="saved-card">' +
+      thumb +
+      '<div class="saved-card__body">' +
+      '<div class="saved-card__name" title="' + escapeAttr(d.name) + '">' + escapeAttr(d.name) + '</div>' +
+      '<div class="saved-card__date">' + dateStr + (isRemote ? ' · servidor' : '') + '</div>' +
+      '<div class="saved-card__actions">' +
+      '<button type="button" data-load="' + key + '">Cargar</button>' +
+      '<button type="button" data-over="' + key + '">Sobrescribir</button>' +
+      '<button type="button" data-del="' + key + '">Eliminar</button>' +
+      '</div></div></article>';
+  }
+
+  function renderSaved() {
+    var grid = $('#saved-grid');
+    var list = readDesigns();
+
+    var html = list.map(function (d) { return savedCard(d, false); }).join('');
+    if (!html) {
+      html = '<div class="saved-empty">Todavía no tienes diseños guardados.<br>Ponle nombre al tuyo y pulsa «Guardar este diseño».</div>';
+    }
+    grid.innerHTML = html;
+
+    if (!sync.enabled) return;
+    fetch(API_URL + '?action=list&token=' + encodeURIComponent(sync.token), { cache: 'no-store' })
+      .then(function (r) { return r.json(); })
+      .then(function (j) {
+        if (!j || !j.ok || !j.items || !j.items.length) return;
+        var known = {};
+        readDesigns().forEach(function (d) { if (d.sid) known[d.sid] = true; });
+        var extra = j.items.filter(function (it) { return !known[it.id]; });
+        if (!extra.length) return;
+        var remoteHtml = extra.map(function (it) { return savedCard(it, true); }).join('');
+        var empty = grid.querySelector('.saved-empty');
+        if (empty) empty.remove();
+        grid.insertAdjacentHTML('beforeend', remoteHtml);
+      })
+      .catch(function () { /* sin servidor */ });
   }
 
   function mergeState(obj) {
@@ -422,6 +753,7 @@
     s.colors = Object.assign({}, D.defaultConfig.colors, obj.colors || {});
     s.extras = Object.assign({}, D.defaultConfig.extras, obj.extras || {});
     s.quantity = Math.max(1, Math.min(999, parseInt(obj.quantity, 10) || 1));
+    s.logo = obj.logo || null;
     return s;
   }
 
@@ -436,13 +768,43 @@
     toast('Imagen del diseño descargada');
   }
 
-  function randomDesign() {
+  function stopSurprise(silent) {
+    if (!surpriseTimer) return;
+    clearInterval(surpriseTimer);
+    surpriseTimer = null;
+    var b = $('#btn-surprise');
+    if (b) {
+      b.classList.remove('is-on');
+      b.setAttribute('aria-pressed', 'false');
+      b.title = 'Diseño sorpresa cada minuto';
+    }
+    if (!silent) toast('Modo sorpresa desactivado');
+  }
+
+  function startSurprise() {
+    var b = $('#btn-surprise');
+    if (b) {
+      b.classList.add('is-on');
+      b.setAttribute('aria-pressed', 'true');
+      b.title = 'Modo sorpresa activo · toca para detenerlo';
+    }
+    randomDesign(true);
+    surpriseTimer = setInterval(function () { randomDesign(); }, 60000);
+    toast('Modo sorpresa: un diseño nuevo cada minuto');
+  }
+
+  function toggleSurprise() {
+    if (surpriseTimer) stopSurprise();
+    else startSurprise();
+  }
+
+  function randomDesign(quiet) {
     function pick(arr) { return arr[Math.floor(Math.random() * arr.length)]; }
     var flat = D.palette.reduce(function (acc, f) { return acc.concat(f.colors); }, []);
     state.silhouette = pick(D.silhouettes).id;
     state.fabric = pick(D.fabrics).id;
     state.technique = pick(['bordado3d', 'bordado3d', 'bordado', 'pvc', 'dtf']);
-    state.emblem = pick(['monograma', 'corona', 'firma', 'estrella']);
+    state.emblem = pick(D.emblems.filter(function (e) { return e.id !== 'ninguno'; })).id;
     var base = pick(flat).hex;
     var accent = Math.random() > 0.45 ? pick(flat).hex : '#C9A227';
     state.colors = {
@@ -457,12 +819,13 @@
     state.text = '';
     refresh();
     window.KM.setView('angle');
-    toast('Diseño sorpresa generado');
+    if (!quiet) toast('Diseño sorpresa generado');
   }
 
   function resetAll() {
     state = D.clone(D.defaultConfig);
     customLogo = null;
+    state.logo = null;
     window.KM.setLogo(null);
     $('#upload-name').textContent = 'PNG con fondo transparente o JPG';
     refresh();
@@ -508,6 +871,41 @@
     $('#custom-color').addEventListener('input', function (e) {
       applyColor(e.target.value);
     });
+    $('#hex-input').addEventListener('input', function (e) {
+      var v = e.target.value.trim();
+      if (/^#?[0-9a-fA-F]{6}$/.test(v)) {
+        e.target.classList.remove('is-error');
+        applyColor(v.charAt(0) === '#' ? v : '#' + v);
+      }
+    });
+    $('#hex-input').addEventListener('blur', function (e) {
+      var v = e.target.value.trim();
+      if (!/^#?[0-9a-fA-F]{6}$/.test(v)) {
+        e.target.classList.add('is-error');
+        e.target.value = hexNice(state.colors[activeZone]);
+      } else {
+        e.target.classList.remove('is-error');
+      }
+    });
+    $('#hex-input').addEventListener('paste', function (e) {
+      var txt = (e.clipboardData || window.clipboardData).getData('text') || '';
+      var m = txt.match(/#?[0-9a-fA-F]{6}/);
+      if (m) {
+        e.preventDefault();
+        var hex = (m[0].charAt(0) === '#' ? '' : '#') + m[0].replace('#', '');
+        e.target.value = hex.toUpperCase();
+        e.target.classList.remove('is-error');
+        applyColor(hex);
+      }
+    });
+    $('#btn-copy-color').addEventListener('click', function () {
+      var hex = hexNice(state.colors[activeZone]);
+      if (navigator.clipboard && navigator.clipboard.writeText) {
+        navigator.clipboard.writeText(hex).then(function () { toast('Color ' + hex + ' copiado'); });
+      } else {
+        prompt('Copia el color:', hex);
+      }
+    });
     $('#btn-random-color').addEventListener('click', function () {
       var flat = D.palette.reduce(function (acc, f) { return acc.concat(f.colors); }, []);
       applyColor(flat[Math.floor(Math.random() * flat.length)].hex);
@@ -529,6 +927,10 @@
       state.textScale = parseInt(e.target.value, 10) / 100;
       refresh();
     });
+    $('#range-emblem').addEventListener('input', function (e) {
+      state.emblemScale = parseInt(e.target.value, 10) / 100;
+      refresh();
+    });
     $('#range-y').addEventListener('input', function (e) {
       state.textY = parseInt(e.target.value, 10) / 100;
       refresh();
@@ -542,6 +944,15 @@
       reader.onload = function (ev) {
         var img = new Image();
         img.onload = function () {
+          // Se guarda una copia reducida para poder recuperarla al cargar diseños
+          var max = 512;
+          var sc = Math.min(1, max / Math.max(img.width, img.height));
+          var cv = document.createElement('canvas');
+          cv.width = Math.max(1, Math.round(img.width * sc));
+          cv.height = Math.max(1, Math.round(img.height * sc));
+          cv.getContext('2d').drawImage(img, 0, 0, cv.width, cv.height);
+          try { state.logo = cv.toDataURL('image/png'); } catch (err) { state.logo = null; }
+
           customLogo = img;
           state.emblem = 'custom';
           window.KM.setLogo(img);
@@ -570,8 +981,14 @@
 
     // Barra y acciones
     $('#btn-reset').addEventListener('click', resetAll);
-    $('#btn-random').addEventListener('click', randomDesign);
-    $('#btn-save').addEventListener('click', saveDesign);
+    $('#btn-random').addEventListener('click', function () { randomDesign(); });
+    $('#btn-surprise').addEventListener('click', toggleSurprise);
+
+    // Cualquier cambio manual detiene el modo sorpresa para no pisar el diseño
+    ['pointerdown', 'keydown'].forEach(function (ev) {
+      $('.panel').addEventListener(ev, function () { stopSurprise(true); });
+    });
+    $('#btn-save').addEventListener('click', openSaved);
     $('#btn-share').addEventListener('click', shareLink);
     $('#btn-open-summary').addEventListener('click', openModal);
     $('#btn-summary-bottom').addEventListener('click', openModal);
@@ -579,8 +996,41 @@
     $('#modal').addEventListener('click', function (e) {
       if (e.target === this) closeModal();
     });
+
+    $('#saved-grid').addEventListener('click', function (e) {
+      var load = e.target.closest ? e.target.closest('[data-load]') : null;
+      if (load) {
+        var key = load.dataset.load;
+        if (key.indexOf('srv:') === 0) loadRemoteItem(key.slice(4));
+        else loadSavedItem(key);
+        return;
+      }
+      var over = e.target.closest ? e.target.closest('[data-over]') : null;
+      if (over) {
+        var k3 = over.dataset.over;
+        if (k3.indexOf('srv:') === 0) loadRemoteItem(k3.slice(4));
+        else overwriteSavedItem(k3);
+        return;
+      }
+      var del = e.target.closest ? e.target.closest('[data-del]') : null;
+      if (del) {
+        var key2 = del.dataset.del;
+        if (key2.indexOf('srv:') === 0) deleteRemoteItem(key2.slice(4));
+        else deleteSavedItem(key2);
+      }
+    });
+
+    $('#btn-close-saved').addEventListener('click', closeSaved);
+    $('#btn-save-current').addEventListener('click', saveCurrentDesign);
+    $('#saved-modal').addEventListener('click', function (e) {
+      if (e.target === this) closeSaved();
+    });
+    $('#saved-name').addEventListener('keydown', function (e) {
+      if (e.key === 'Enter') saveCurrentDesign();
+    });
+
     document.addEventListener('keydown', function (e) {
-      if (e.key === 'Escape') closeModal();
+      if (e.key === 'Escape') { closeModal(); closeSaved(); }
     });
 
     $('#btn-download').addEventListener('click', downloadImage);
@@ -616,10 +1066,11 @@
     var shotId = params.get('captura');
     captureMode = true;
     document.body.classList.add('capture');
-    var shot = null;
-    D.shots.forEach(function (s) { if (s.id === shotId) shot = s; });
-    if (shot) state = mergeState(D.clone(shot.cfg));
-    var view = params.get('vista') || 'angle';
+    if (shotId !== 'propio') {
+      var shot = null;
+      D.shots.forEach(function (s) { if (s.id === shotId) shot = s; });
+      if (shot) state = mergeState(D.clone(shot.cfg));
+    }    var view = params.get('vista') || 'angle';
     refresh();
     window.KM.setView(view, true);
     window.KM.toggleAutoRotate(false);
@@ -631,6 +1082,67 @@
       document.documentElement.setAttribute('data-ready', '1');
       document.title = 'READY ' + shotId;
     }, 700);
+  }
+
+  function runSelfTest() {
+    var errs = [];
+    var probe = function (label, fn) {
+      try { fn(); } catch (e) { errs.push(label + ': ' + e.message); }
+    };
+    var sigs = {};
+    D.silhouettes.forEach(function (s) { probe('sil:' + s.id, function () { state.silhouette = s.id; refresh(); }); });
+    D.emblems.forEach(function (e) {
+      probe('emb:' + e.id, function () {
+        state.emblem = e.id;
+        refresh();
+        var s = window.KM.artSignature ? window.KM.artSignature() : '';
+        if (e.id !== 'ninguno' && s && sigs[s]) errs.push('sin cambio: ' + e.id + ' = ' + sigs[s]);
+        if (s) sigs[s] = e.id;
+      });
+    });
+    D.techniques.forEach(function (x) { probe('tec:' + x.id, function () { state.technique = x.id; refresh(); }); });
+    D.fabrics.forEach(function (f) { probe('fab:' + f.id, function () { state.fabric = f.id; refresh(); }); });
+    // Matriz de combinaciones extremas
+    var base = D.clone(state);
+    var extremes = function () {
+      state.text = 'KOVANNI GORRAS MX';
+      state.textScale = 2.2;
+      state.emblemScale = 1.8;
+      state.textY = 0.3;
+      state.quantity = 999;
+      state.extras = { lateral: true, trasero: true, bolsa: true, caja: true };
+    };
+    D.silhouettes.forEach(function (s) {
+      D.techniques.forEach(function (tech) {
+        probe('mx:' + s.id + '/' + tech.id, function () {
+          state = mergeState(D.clone(base));
+          state.silhouette = s.id;
+          state.technique = tech.id;
+          extremes();
+          refresh();
+        });
+      });
+    });
+    D.emblems.forEach(function (e) {
+      probe('mx-emb:' + e.id, function () {
+        state = mergeState(D.clone(base));
+        state.emblem = e.id;
+        state.technique = 'pvc';
+        extremes();
+        refresh();
+      });
+    });
+    D.fabrics.forEach(function (f) {
+      probe('mx-fab:' + f.id, function () {
+        state = mergeState(D.clone(base));
+        state.fabric = f.id;
+        state.size = 'medida';
+        refresh();
+      });
+    });
+    probe('reset', function () { state = mergeState(D.clone(base)); refresh(); });
+    probe('random', randomDesign);
+    document.documentElement.setAttribute('data-selftest', errs.length ? errs.join(' | ') : 'OK');
   }
 
   /* ======================================================================
@@ -655,13 +1167,18 @@
     initTabs();
     initEvents();
 
-    // Estado inicial: enlace > guardado > predeterminado
+    // Estado inicial: enlace > diseño guardado > predeterminado
     var hash = location.hash;
     if (hash.indexOf('#d=') === 0) {
       var decoded = decodeState(hash.slice(3));
       if (decoded) state = mergeState(decoded);
-    } else if (!params.get('captura') && loadDesign()) {
-      // diseño guardado
+    } else if (!params.get('captura')) {
+      migrateLegacyDesign();
+      var last = readDesigns()[0];
+      if (last) {
+        state = mergeState(last.cfg);
+        state.logo = last.logo || null;
+      }
     }
 
     var disenoParam = params.get('diseno');
@@ -670,6 +1187,13 @@
         if (s.id === disenoParam) state = mergeState(D.clone(s.cfg));
       });
     }
+
+    var _tech = params.get('tecnica');
+    if (_tech && D.techniques.some(function (x) { return x.id === _tech; })) state.technique = _tech;
+    var _em = params.get('emblema');
+    if (_em && D.emblems.some(function (x) { return x.id === _em; })) state.emblem = _em;
+    if (params.get('texto')) state.text = params.get('texto').slice(0, 18);
+    if (params.get('hilo')) state.thread = params.get('hilo');
 
     var silParam = params.get('silueta');    if (silParam) {
       var ok = D.silhouettes.some(function (s) { return s.id === silParam; });
@@ -693,6 +1217,13 @@
     }
 
     refresh();
+    if (state.logo) {
+      applyLogoData(state.logo, function () {
+        $('#upload-name').textContent = 'Logotipo guardado';
+        refresh();
+      });
+    }
+    apiCheck();
     window.KM.setView('angle', true);
     setTimeout(function () { window.KM.resize(); }, 60);
 
@@ -703,6 +1234,15 @@
     }
     if (params.get('resumen')) {
       setTimeout(openModal, 500);
+    }
+    if (params.get('selftest')) {
+      setTimeout(runSelfTest, 1800);
+    }
+    if (params.get('sorpresa')) {
+      setTimeout(startSurprise, 900);
+    }
+    if (params.get('misd')) {
+      setTimeout(openSaved, 600);
     }
   }
 

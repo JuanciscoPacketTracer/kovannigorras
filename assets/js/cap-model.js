@@ -46,7 +46,8 @@
     renderer.shadowMap.enabled = true;
     renderer.shadowMap.type = THREE.PCFSoftShadowMap;
     renderer.toneMapping = THREE.ACESFilmicToneMapping;
-    renderer.toneMappingExposure = 1.0;
+    renderer.toneMappingExposure = 0.72;
+    if (THREE.sRGBEncoding !== undefined) renderer.outputEncoding = THREE.sRGBEncoding;
     holder.appendChild(renderer.domElement);
 
     controls = new THREE.OrbitControls(camera, renderer.domElement);
@@ -75,10 +76,10 @@
   }
 
   function lights() {
-    scene.add(new THREE.AmbientLight(0xffffff, 0.36));
-    scene.add(new THREE.HemisphereLight(0xf6f1e4, 0x080808, 0.28));
+    scene.add(new THREE.AmbientLight(0xffffff, 0.24));
+    scene.add(new THREE.HemisphereLight(0xf6f1e4, 0x080808, 0.18));
 
-    var key = new THREE.DirectionalLight(0xfffdf6, 1.3);
+    var key = new THREE.DirectionalLight(0xfffdf6, 1.15);
     key.position.set(2.6, 5.2, 4.6);
     key.castShadow = true;
     key.shadow.mapSize.set(1024, 1024);
@@ -91,11 +92,11 @@
     key.shadow.bias = -0.0008;
     scene.add(key);
 
-    var rim = new THREE.SpotLight(0xf2d98a, 0.95, 22, Math.PI / 4, 0.95, 1.6);
+    var rim = new THREE.SpotLight(0xf2d98a, 0.85, 22, Math.PI / 4, 0.95, 1.6);
     rim.position.set(-4.2, 3.4, -3.6);
     scene.add(rim);
 
-    var rim2 = new THREE.SpotLight(0xf2d98a, 0.45, 18, Math.PI / 3, 1, 1.8);
+    var rim2 = new THREE.SpotLight(0xf2d98a, 0.35, 18, Math.PI / 3, 1, 1.8);
     rim2.position.set(3.8, 1.4, -3.2);
     scene.add(rim2);
 
@@ -201,24 +202,25 @@
 
   function meshAlpha() {
     if (texCache.mesh) return texCache.mesh;
+    var S = 256;
     var c = document.createElement('canvas');
-    c.width = c.height = 128;
+    c.width = c.height = S;
     var x = c.getContext('2d');
     x.fillStyle = '#ffffff';
-    x.fillRect(0, 0, 128, 128);
+    x.fillRect(0, 0, S, S);
     x.fillStyle = '#000000';
-    var step = 17;
-    for (var yy = 0; yy < 128; yy += step) {
-      for (var xx = 0; xx < 128; xx += step) {
+    var step = 64;
+    for (var yy = 0; yy < S + step; yy += step) {
+      for (var xx = 0; xx < S + step; xx += step) {
         var ox = ((yy / step) % 2 === 0) ? 0 : step / 2;
         x.beginPath();
-        x.arc(xx + ox, yy, 5.8, 0, Math.PI * 2);
+        x.arc(xx + ox, yy, 24, 0, Math.PI * 2);
         x.fill();
       }
     }
     var t = new THREE.CanvasTexture(c);
     t.wrapS = t.wrapT = THREE.RepeatWrapping;
-    t.repeat.set(7, 4);
+    t.repeat.set(6, 4);
     texCache.mesh = t;
     return t;
   }
@@ -236,7 +238,8 @@
   function deform(geo, P) {
     var pos = geo.attributes.position;
     var R = P.radius;
-    var lim = 0.55 * R;
+    var W = P.width || 1;
+    var lim = 0.55 * R * W;
     for (var i = 0; i < pos.count; i++) {
       var x = pos.getX(i), y = pos.getY(i), z = pos.getZ(i);
       var rxz = Math.hypot(x, z);
@@ -245,8 +248,8 @@
       var c = Math.cos(theta);
       var k = (s > 1e-6) ? Math.pow(s, 0.80) / s : 0;
 
-      x *= k;
-      z *= k;
+      x *= k * W;
+      z *= k * W;
       y = R * Math.pow(Math.max(c, 0), 1.55) * P.height;
       z *= P.depth;
 
@@ -272,11 +275,12 @@
   /* Punto sobre la superficie de la corona (coincide con el domo deformado) */
   function surfacePoint(az, theta, P, scale) {
     var R = P.radius * (scale || 1);
+    var W = P.width || 1;
     var s = Math.sin(theta);
     var c = Math.cos(theta);
     var rxz = R * Math.pow(Math.max(s, 0), 0.80);
-    var x = Math.sin(az) * rxz;
-    var z = Math.cos(az) * rxz * P.depth;
+    var x = Math.sin(az) * rxz * W;
+    var z = Math.cos(az) * rxz * W * P.depth;
     var y = R * Math.pow(Math.max(c, 0), 1.55) * P.height;
     var fz = z / (P.radius * P.depth);
     if (fz > 0) z += P.frontBias * fz * fz;
@@ -288,8 +292,10 @@
     var P = Object.assign({}, sil.params);
     P.frontBias = 0.07;
     P.brimY = -0.015;
-    P.sideAz = Math.PI;          // costado derecho
-    P.rearAz = Math.PI;          // trasera (azimut π respecto al frente)
+    P.width = P.width || 1;
+    P.panels = P.panels || 6;
+    P.brim = P.brim || 'visor';
+    P.closure = P.closure || (P.arch ? 'snap' : 'closed');
     return P;
   }
 
@@ -361,10 +367,14 @@
     zoneMats.seam = [stitchMat];
 
     /* --- Paneles de la corona --- */
-    var frontPanels = [0, 5];
-    for (var i = 0; i < SEGMENTS; i++) {
-      var start = Math.PI / 2 + i * SEG_ANGLE;
-      var geo = new THREE.SphereGeometry(P.radius, 20, 16, start, SEG_ANGLE + 0.02, 0, Math.PI / 2);
+    var panels = P.panels || 6;
+    var segAngle = Math.PI * 2 / panels;
+    var panelOffset = (panels % 2 === 0) ? 0 : -segAngle / 2;
+    var frontPanels = (panels % 2 === 0) ? [0, panels - 1] : [0];
+
+    for (var i = 0; i < panels; i++) {
+      var start = Math.PI / 2 + panelOffset + i * segAngle;
+      var geo = new THREE.SphereGeometry(P.radius, 20, 16, start, segAngle + 0.02, 0, Math.PI / 2);
       deform(geo, P);
       var mesh = new THREE.Mesh(geo, frontPanels.indexOf(i) >= 0 ? frontMat : rearMat);
       mesh.castShadow = true;
@@ -373,8 +383,8 @@
     }
 
     /* --- Banda del borde --- */
-    var gap = P.arch ? 0.40 : 0;
-    var band = ringStrip(P, P.radius * 0.992, 0.05, gap, Math.PI * 2 - gap, bandMat);
+    var gap = P.arch ? 0.70 : 0;
+    var band = ringStrip(P, P.radius * 0.992, 0.05, Math.PI + gap, Math.PI * 3 - gap, bandMat, 0.028, true);
     root.add(band);
     extraObjects.rim = band;
 
@@ -387,8 +397,8 @@
     root.add(btn);
 
     /* --- Ojales de ventilación --- */
-    for (var e = 0; e < SEGMENTS; e++) {
-      var az = (e + 0.5) * SEG_ANGLE;
+    for (var e = 0; e < panels; e++) {
+      var az = panelOffset + (e + 0.5) * segAngle;
       var ep = surfacePoint(az, 0.42, P, 1.002);
       var eyeGeo = new THREE.TorusGeometry(0.023, 0.006, 8, 16);
       var eye = new THREE.Mesh(eyeGeo, detailMat);
@@ -398,8 +408,10 @@
     }
 
     /* --- Costuras verticales --- */
-    for (var s = 1; s < SEGMENTS; s++) {
-      var az2 = s * SEG_ANGLE;
+    for (var s = 0; s < panels; s++) {
+      var az2 = panelOffset + s * segAngle;
+      var norm = Math.atan2(Math.sin(az2), Math.cos(az2));
+      if (Math.abs(norm) < 0.01) continue;
       var pts = [];
       for (var t = 0.10; t <= Math.PI * 0.49; t += 0.07) {
         var sp = surfacePoint(az2, t, P, 1.004);
@@ -414,11 +426,15 @@
       }
     }
 
-    /* --- Visera --- */
-    buildVisor(P, fabric, bump, detailMat, stitchMat);
+    /* --- Visera o ala perimetral --- */
+    if (P.brim === 'bucket') {
+      buildBucketBrim(P, fabric, bump, stitchMat);
+    } else {
+      buildVisor(P, fabric, bump, detailMat, stitchMat);
+    }
 
     /* --- Broche trasero --- */
-    if (P.arch) buildStrap(P, crownMat);
+    if (P.arch && P.closure !== 'closed') buildStrap(P, crownMat);
 
     /* --- Parches --- */
     buildPatch(P, 'front');
@@ -456,7 +472,7 @@
   }
 
   /* Anillo horizontal del borde de la corona */
-  function ringStrip(P, radius, height, a0, a1, mat, yTop) {
+  function ringStrip(P, radius, height, a0, a1, mat, yTop, taper) {
     var steps = 64;
     var positions = [];
     var uvs = [];
@@ -464,10 +480,11 @@
     for (var i = 0; i <= steps; i++) {
       var t = i / steps;
       var a = a0 + (a1 - a0) * t;
-      var x = Math.sin(a) * radius;
-      var z = Math.cos(a) * radius * P.depth;
+      var x = Math.sin(a) * radius * (P.width || 1);
+      var z = Math.cos(a) * radius * (P.width || 1) * P.depth;
       var y0 = (typeof yTop === 'number') ? yTop : 0.012;
-      positions.push(x, y0, z, x, y0 - height, z);
+      var hh = taper ? height * Math.pow(Math.sin(Math.PI * t), 0.45) : height;
+      positions.push(x, y0, z, x, y0 - hh, z);
       uvs.push(t, 1, t, 0);
     }
     for (var j = 0; j < steps; j++) {
@@ -486,20 +503,23 @@
 
   function buildVisor(P, fabric, bump, detailMat, stitchMat) {
     var A = P.visorAngle;
-    var NA = 60, NV = 18;
+    var NA = 64, NV = 18;
     var r0 = P.radius * 0.985;
+    var W = P.width || 1;
 
     function point(u, v, side) {
       var a = (u * 2 - 1) * A;
       var q = Math.sqrt(Math.max(0, 1 - Math.pow(u * 2 - 1, 2)));
       var len = P.visorLength * Math.pow(q, 0.62);
+      var lr = len / P.visorLength;            // 0 en los extremos, 1 al centro
       var r = r0 + len * v;
-      var x = Math.sin(a) * r;
-      var z = Math.cos(a) * r * P.depth;
-      var y = P.brimY + P.visorTilt * v
-        - P.visorCurve * Math.pow(Math.abs(a) / A, 2) * (0.28 + 0.72 * v)
-        - P.visorDrop * Math.pow(v, 1.85);
-      var th = P.visorThick * (1 - 0.30 * v);
+      var x = Math.sin(a) * r * W;
+      var z = Math.cos(a) * r * W * P.depth;
+      var shape = P.visorTilt * v
+        - P.visorDrop * Math.pow(v, 1.85)
+        - P.visorCurve * Math.pow(Math.abs(a) / A, 2) * (0.28 + 0.72 * v);
+      var y = P.brimY + shape * lr;
+      var th = P.visorThick * (0.30 + 0.70 * lr) * (1 - 0.28 * v);
       y += side * th * 0.5;
       return new THREE.Vector3(x, y, z);
     }
@@ -559,39 +579,181 @@
     under.receiveShadow = true;
     root.add(under);
 
-    // Borde de la visera: tubo que une las dos caras
-    var edgePts = [];
-    for (var i = 0; i <= 48; i++) {
-      edgePts.push(point(0.05 + (i / 48) * 0.90, 1, 0));
+    // Canto de la visera: une las dos caras siguiendo el contorno
+    var rimPos = [];
+    var rimUv = [];
+    var rimIdx = [];
+    for (var i = 0; i <= NA; i++) {
+      var pTop = point(i / NA, 1, 1);
+      var pBot = point(i / NA, 1, -1);
+      rimPos.push(pTop.x, pTop.y, pTop.z, pBot.x, pBot.y, pBot.z);
+      rimUv.push(i / NA, 1, i / NA, 0);
     }
-    var edgeCurve = new THREE.CatmullRomCurve3(edgePts);
-    var edge = new THREE.Mesh(new THREE.TubeGeometry(edgeCurve, 64, P.visorThick * 0.62, 6, false), topMat);
-    edge.castShadow = true;
-    root.add(edge);
+    for (var rq = 0; rq < NA; rq++) {
+      var rb = rq * 2;
+      rimIdx.push(rb, rb + 1, rb + 2, rb + 1, rb + 3, rb + 2);
+    }
+    var rimGeo = new THREE.BufferGeometry();
+    rimGeo.setAttribute('position', new THREE.Float32BufferAttribute(rimPos, 3));
+    rimGeo.setAttribute('uv', new THREE.Float32BufferAttribute(rimUv, 2));
+    rimGeo.setIndex(rimIdx);
+    rimGeo.computeVertexNormals();
+    var rim = new THREE.Mesh(rimGeo, topMat);
+    rim.castShadow = true;
+    root.add(rim);
+  }
 
+  /* Ala perimetral del bucket / pescador */
+  function buildBucketBrim(P, fabric, bump, stitchMat) {
+    var NA = 80, NV = 10;
+    var r0 = P.radius * 0.985;
+    var W = P.width || 1;
+    var drop = 0.30;
 
+    function point(u, v, side) {
+      var a = u * Math.PI * 2;
+      var r = r0 + P.visorLength * v;
+      var wave = 0.016 * Math.sin(a * 5) * Math.pow(v, 2);
+      var y = P.brimY - drop * Math.pow(v, 1.35) + wave;
+      var th = P.visorThick * (1 - 0.25 * v);
+      y += side * th * 0.5;
+      return new THREE.Vector3(Math.sin(a) * r * W, y, Math.cos(a) * r * W * P.depth);
+    }
+
+    function sheet(side) {
+      var positions = [];
+      var indices = [];
+      var uvs = [];
+      for (var iv = 0; iv <= NV; iv++) {
+        for (var iu = 0; iu <= NA; iu++) {
+          var p = point(iu / NA, iv / NV, side);
+          positions.push(p.x, p.y, p.z);
+          uvs.push(iu / NA, iv / NV);
+        }
+      }
+      for (var iv2 = 0; iv2 < NV; iv2++) {
+        for (var iu2 = 0; iu2 < NA; iu2++) {
+          var a1 = iv2 * (NA + 1) + iu2;
+          var b1 = a1 + 1;
+          var c1 = a1 + (NA + 1);
+          var d1 = c1 + 1;
+          if (side > 0) indices.push(a1, c1, b1, b1, c1, d1);
+          else indices.push(a1, b1, c1, b1, d1, c1);
+        }
+      }
+      var g = new THREE.BufferGeometry();
+      g.setAttribute('position', new THREE.Float32BufferAttribute(positions, 3));
+      g.setAttribute('uv', new THREE.Float32BufferAttribute(uvs, 2));
+      g.setIndex(indices);
+      g.computeVertexNormals();
+      return g;
+    }
+
+    var topMat = new THREE.MeshStandardMaterial({
+      color: cfg.colors.visor,
+      roughness: fabric.roughness * 0.95,
+      metalness: fabric.metalness,
+      bumpMap: bump,
+      bumpScale: fabric.bump * 0.7,
+      side: THREE.DoubleSide
+    });
+    var underMat = new THREE.MeshStandardMaterial({
+      color: cfg.colors.under,
+      roughness: 0.72,
+      metalness: 0.16,
+      side: THREE.DoubleSide
+    });
+    zoneMats.visor.push(topMat);
+    zoneMats.under.push(underMat);
+
+    var top = new THREE.Mesh(sheet(1), topMat);
+    top.castShadow = true;
+    top.receiveShadow = true;
+    root.add(top);
+
+    var under = new THREE.Mesh(sheet(-1), underMat);
+    under.receiveShadow = true;
+    root.add(under);
+
+    // Canto exterior del ala
+    var rimPos = [], rimUv = [], rimIdx = [];
+    for (var i = 0; i <= NA; i++) {
+      var pt = point(i / NA, 1, 1);
+      var pb = point(i / NA, 1, -1);
+      rimPos.push(pt.x, pt.y, pt.z, pb.x, pb.y, pb.z);
+      rimUv.push(i / NA, 1, i / NA, 0);
+    }
+    for (var rq = 0; rq < NA; rq++) {
+      var rb = rq * 2;
+      rimIdx.push(rb, rb + 1, rb + 2, rb + 1, rb + 3, rb + 2);
+    }
+    var rimGeo = new THREE.BufferGeometry();
+    rimGeo.setAttribute('position', new THREE.Float32BufferAttribute(rimPos, 3));
+    rimGeo.setAttribute('uv', new THREE.Float32BufferAttribute(rimUv, 2));
+    rimGeo.setIndex(rimIdx);
+    rimGeo.computeVertexNormals();
+    var rim = new THREE.Mesh(rimGeo, topMat);
+    rim.castShadow = true;
+    root.add(rim);
+
+    // Costura decorativa a media ala
+    var stitchPts = [];
+    for (var k = 0; k <= 80; k++) {
+      stitchPts.push(point(k / 80, 0.72, 1));
+    }
+    var stitchCurve = new THREE.CatmullRomCurve3(stitchPts, true);
+    var stitch = new THREE.Mesh(new THREE.TubeGeometry(stitchCurve, 90, 0.003, 5, true), stitchMat);
+    root.add(stitch);
+  }
+
+  function crownRadiusAt(P, y) {
+    var c = Math.pow(Math.max(0.0001, y / (P.radius * P.height)), 1 / 1.55);
+    var s = Math.sqrt(Math.max(0, 1 - c * c));
+    return P.radius * Math.pow(s, 0.80);
   }
 
   function buildStrap(P, crownMat) {
-    var strapY = 0.15;
+    var strapY = 0.135;
+    var strapH = 0.095;
+    var span = 0.64;
+    var rAt = crownRadiusAt(P, strapY) * 0.996;
+
     var strapMat = new THREE.MeshStandardMaterial({
       color: cfg.colors.strap,
-      roughness: 0.58,
-      metalness: 0.08,
+      roughness: 0.52,
+      metalness: 0.10,
       side: THREE.DoubleSide
     });
     zoneMats.strap.push(strapMat);
 
-    var band = ringStrip(P, P.radius * 0.985, 0.085, Math.PI - 0.34, Math.PI + 0.34, strapMat, strapY);
+    var band = ringStrip(P, rAt, strapH, Math.PI - span, Math.PI + span, strapMat, strapY, true);
     root.add(band);
 
-    // Broches metálicos sobre la correa
-    var snapMat = new THREE.MeshStandardMaterial({ color: cfg.colors.details, roughness: 0.34, metalness: 0.8 });
-    zoneMats.details.push(snapMat);
-    [-0.06, 0.06].forEach(function (off) {
-      var snap = new THREE.Mesh(new THREE.CylinderGeometry(0.022, 0.022, 0.014, 14), snapMat);
+    // Refuerzo superior de la correa (da volumen al cierre)
+    var rim = ringStrip(P, rAt * 1.004, 0.016, Math.PI - span, Math.PI + span, strapMat, strapY + 0.002, true);
+    root.add(rim);
+
+    var metalMat = new THREE.MeshStandardMaterial({ color: cfg.colors.details, roughness: 0.3, metalness: 0.85 });
+    zoneMats.details.push(metalMat);
+
+    var zAt = -rAt * P.depth;
+
+    // Hebilla central
+    var buckle = new THREE.Mesh(new THREE.BoxGeometry(0.20, 0.085, 0.022), metalMat);
+    buckle.position.set(0, strapY - strapH * 0.45, zAt - 0.012);
+    buckle.castShadow = true;
+    root.add(buckle);
+
+    var pin = new THREE.Mesh(new THREE.CylinderGeometry(0.012, 0.012, 0.05, 10), metalMat);
+    pin.rotation.x = Math.PI / 2;
+    pin.position.set(0, strapY - strapH * 0.45, zAt - 0.028);
+    root.add(pin);
+
+    // Broches laterales
+    [-0.16, 0.16].forEach(function (off) {
+      var snap = new THREE.Mesh(new THREE.CylinderGeometry(0.026, 0.026, 0.016, 16), metalMat);
       snap.rotation.x = Math.PI / 2;
-      snap.position.set(off, strapY - 0.03, -P.radius * 0.99 * P.depth);
+      snap.position.set(off, strapY - strapH * 0.45, zAt - 0.012);
       root.add(snap);
     });
   }
@@ -603,7 +765,7 @@
     var geo, mat, mesh, canvasName = kind;
 
     if (kind === 'front') {
-      geo = new THREE.SphereGeometry(P.radius * 1.012, 40, 28, Math.PI / 2 - 0.50, 1.00, 0.56, 0.62);
+      geo = new THREE.SphereGeometry(P.radius * 1.012, 48, 32, Math.PI / 2 - 0.58, 1.16, 0.46, 0.82);
     } else if (kind === 'side') {
       geo = new THREE.SphereGeometry(P.radius * 1.016, 20, 14, Math.PI - 0.19, 0.38, 0.62, 0.34);
     } else {
@@ -636,17 +798,22 @@
   /* ======================================================================
      Actualización (colores / textura)
      ====================================================================== */
+  function setMatColor(mat, hex) {
+    mat.color.set(hex);
+    if (mat.color.convertSRGBToLinear) mat.color.convertSRGBToLinear();
+  }
+
   function updateColors() {
     if (!cfg) return;
-    zoneMats.crown.forEach(function (m) { m.color.set(cfg.colors.crown); });
-    zoneMats.front.forEach(function (m) { m.color.set(cfg.colors.front); });
-    zoneMats.visor.forEach(function (m) { m.color.set(cfg.colors.visor); });
-    zoneMats.under.forEach(function (m) { m.color.set(cfg.colors.under); });
-    zoneMats.details.forEach(function (m) { m.color.set(cfg.colors.details); });
-    zoneMats.strap.forEach(function (m) { m.color.set(cfg.colors.strap); });
+    zoneMats.crown.forEach(function (m) { setMatColor(m, cfg.colors.crown); });
+    zoneMats.front.forEach(function (m) { setMatColor(m, cfg.colors.front); });
+    zoneMats.visor.forEach(function (m) { setMatColor(m, cfg.colors.visor); });
+    zoneMats.under.forEach(function (m) { setMatColor(m, cfg.colors.under); });
+    zoneMats.details.forEach(function (m) { setMatColor(m, cfg.colors.details); });
+    zoneMats.strap.forEach(function (m) { setMatColor(m, cfg.colors.strap); });
     if (zoneMats.seam) {
       var seamColor = mix(cfg.colors.crown, cfg.colors.details, 0.14);
-      zoneMats.seam.forEach(function (m) { m.color.set(seamColor); });
+      zoneMats.seam.forEach(function (m) { setMatColor(m, seamColor); });
     }
   }
 
@@ -678,7 +845,7 @@
   var art = {};
 
   function initCanvases() {
-    art.front = makeCanvas(1024, 640);
+    art.front = makeCanvas(1024, 740);
     art.side = makeCanvas(512, 512);
     art.rear = makeCanvas(1024, 320);
   }
@@ -688,6 +855,7 @@
     c.width = w;
     c.height = h;
     var tex = new THREE.CanvasTexture(c);
+    if (THREE.sRGBEncoding !== undefined) tex.encoding = THREE.sRGBEncoding;
     tex.anisotropy = Math.min(8, renderer.capabilities.getMaxAnisotropy());
     return { canvas: c, ctx: c.getContext('2d'), tex: tex };
   }
@@ -758,6 +926,29 @@
   function globalAlpha(ctx, a) { ctx.globalAlpha = a; }
 
   /* ---------- emblemas ---------- */
+  function trackedText(ctx, text, fontCss, px, tracking, color, cx, cy) {
+    ctx.save();
+    ctx.font = fontCss;
+    ctx.fillStyle = color;
+    ctx.textAlign = 'left';
+    ctx.textBaseline = 'middle';
+    var chars = text.split('');
+    var widths = [];
+    var total = 0;
+    chars.forEach(function (ch) {
+      var w = ctx.measureText(ch).width;
+      widths.push(w);
+      total += w + tracking;
+    });
+    total -= tracking;
+    var x = cx - total / 2;
+    chars.forEach(function (ch, i) {
+      ctx.fillText(ch, x, cy);
+      x += widths[i] + tracking;
+    });
+    ctx.restore();
+  }
+
   function drawEmblem(ctx, kind, color, size, cx, cy) {
     ctx.save();
     ctx.translate(cx, cy);
@@ -765,35 +956,39 @@
 
     if (kind === 'monograma') {
       ctx.strokeStyle = color;
-      ctx.lineWidth = 17 * u;
+      ctx.lineWidth = 15 * u;
+      ctx.lineCap = 'round';
+      ctx.lineJoin = 'miter';
+
+      // K
       ctx.beginPath();
-      ctx.moveTo(-38 * u, -50 * u);
-      ctx.lineTo(-38 * u, 50 * u);
-      ctx.moveTo(-38 * u, 4 * u);
-      ctx.lineTo(4 * u, -50 * u);
-      ctx.moveTo(-13 * u, -16 * u);
-      ctx.lineTo(24 * u, 50 * u);
+      ctx.moveTo(-54 * u, -50 * u);
+      ctx.lineTo(-54 * u, 50 * u);
+      ctx.moveTo(-54 * u, 2 * u);
+      ctx.lineTo(-16 * u, -50 * u);
+      ctx.moveTo(-30 * u, -12 * u);
+      ctx.lineTo(-6 * u, 50 * u);
       ctx.stroke();
 
-      ctx.globalAlpha *= 0.92;
-      ctx.lineWidth = 12 * u;
+      // G
+      ctx.globalAlpha *= 0.94;
       ctx.beginPath();
-      ctx.moveTo(48 * u, -30 * u);
-      ctx.lineTo(48 * u, -50 * u);
-      ctx.lineTo(6 * u, -50 * u);
-      ctx.lineTo(6 * u, 50 * u);
-      ctx.lineTo(48 * u, 50 * u);
-      ctx.lineTo(48 * u, 4 * u);
-      ctx.lineTo(26 * u, 4 * u);
+      ctx.moveTo(62 * u, -34 * u);
+      ctx.lineTo(62 * u, -50 * u);
+      ctx.lineTo(24 * u, -50 * u);
+      ctx.lineTo(24 * u, 50 * u);
+      ctx.lineTo(62 * u, 50 * u);
+      ctx.lineTo(62 * u, 6 * u);
+      ctx.lineTo(40 * u, 6 * u);
       ctx.stroke();
 
     } else if (kind === 'corona') {
-      var r = 46 * u;
+      var r = 58 * u;
       ctx.strokeStyle = color;
-      ctx.lineWidth = 4.6 * u;
+      ctx.lineWidth = 4.4 * u;
       for (var i = 0; i < 8; i++) {
-        var a0 = (i / 8) * Math.PI * 2 + 0.12;
-        var a1 = a0 + Math.PI * 2 / 8 - 0.3;
+        var a0 = (i / 8) * Math.PI * 2 + 0.16;
+        var a1 = a0 + Math.PI * 2 / 8 - 0.34;
         ctx.beginPath();
         ctx.arc(0, 0, r, a0, a1);
         ctx.stroke();
@@ -803,33 +998,248 @@
         var ang = (b / 8) * Math.PI * 2;
         ctx.save();
         ctx.rotate(ang);
-        ctx.lineWidth = 3.4 * u;
+        ctx.lineWidth = 3.1 * u;
         ctx.beginPath();
-        ctx.moveTo(r * 0.86, 0);
-        ctx.lineTo(r * 1.16, 0);
+        ctx.moveTo(r * 0.90, 0);
+        ctx.lineTo(r * 1.15, 0);
         ctx.stroke();
         ctx.beginPath();
-        ctx.moveTo(r * 0.98, -2 * u);
-        ctx.lineTo(r * 1.08, -9 * u);
+        ctx.moveTo(r * 1.02, -1.5 * u);
+        ctx.lineTo(r * 1.11, -9 * u);
         ctx.stroke();
         ctx.restore();
       }
       // gorra
-      ctx.globalAlpha *= 0.95;
+      ctx.globalAlpha *= 0.96;
       ctx.beginPath();
-      ctx.arc(-6 * u, -10 * u, 22 * u, Math.PI, 0);
-      ctx.lineTo(34 * u, -10 * u);
-      ctx.lineTo(34 * u, -5 * u);
-      ctx.lineTo(-28 * u, -5 * u);
+      ctx.arc(-6 * u, -12 * u, 23 * u, Math.PI, 0);
+      ctx.lineTo(36 * u, -12 * u);
+      ctx.lineTo(36 * u, -6 * u);
+      ctx.lineTo(-30 * u, -6 * u);
       ctx.closePath();
       ctx.fillStyle = color;
       ctx.fill();
-      // texto
+      // texto dentro del círculo
       ctx.fillStyle = color;
-      ctx.font = 'italic 600 ' + Math.round(20 * u) + 'px "Playfair Display", Georgia, serif';
+      ctx.font = '600 ' + Math.round(15 * u) + 'px "Playfair Display", Georgia, serif';
       ctx.textAlign = 'center';
       ctx.textBaseline = 'middle';
-      ctx.fillText('KOVANNI', 0, 22 * u);
+      ctx.fillText('KOVANNI', 0, 28 * u);
+
+    } else if (kind === 'uadeo') {
+      // Escudo institucional UAdeO, dibujado a línea (como el resto de emblemas)
+      ctx.strokeStyle = color;
+      ctx.fillStyle = color;
+      ctx.lineWidth = 4.6 * u;
+      ctx.beginPath();
+      ctx.arc(0, 0, 58 * u, 0, Math.PI * 2);
+      ctx.stroke();
+
+      ctx.lineWidth = 1.7 * u;
+      ctx.beginPath();
+      ctx.arc(0, 0, 48 * u, 0, Math.PI * 2);
+      ctx.stroke();
+
+      // corona de hojas entre los dos aros
+      for (var ul = 0; ul < 26; ul++) {
+        var ua = (ul / 26) * Math.PI * 2;
+        ctx.save();
+        ctx.translate(Math.cos(ua) * 53 * u, Math.sin(ua) * 53 * u);
+        ctx.rotate(ua + Math.PI / 2);
+        ctx.beginPath();
+        ctx.ellipse(0, 0, 2.2 * u, 5.2 * u, 0, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.restore();
+      }
+
+      // cruz central
+      ctx.lineWidth = 1.9 * u;
+      ctx.beginPath();
+      ctx.moveTo(-42 * u, 0);
+      ctx.lineTo(42 * u, 0);
+      ctx.moveTo(0, -42 * u);
+      ctx.lineTo(0, 42 * u);
+      ctx.stroke();
+
+      // cuadrante 1: sol sobre el campo
+      ctx.lineWidth = 2.1 * u;
+      ctx.beginPath();
+      ctx.arc(-19 * u, -20 * u, 7.6 * u, Math.PI, 0);
+      ctx.stroke();
+      for (var ur = 0; ur < 4; ur++) {
+        var ura = Math.PI + (ur + 0.5) * Math.PI / 4;
+        ctx.beginPath();
+        ctx.moveTo(-19 * u + Math.cos(ura) * 10.5 * u, -20 * u + Math.sin(ura) * 10.5 * u);
+        ctx.lineTo(-19 * u + Math.cos(ura) * 15 * u, -20 * u + Math.sin(ura) * 15 * u);
+        ctx.stroke();
+      }
+      ctx.lineWidth = 1.4 * u;
+      for (var uf = 0; uf < 3; uf++) {
+        ctx.beginPath();
+        ctx.moveTo(-30 * u, -10 * u + uf * 3.6 * u);
+        ctx.lineTo(-26 * u, -13 * u + uf * 3.6 * u);
+        ctx.stroke();
+      }
+
+      // cuadrante 2: dos peces
+      var drawFish = function (fx, fy, rot) {
+        ctx.save();
+        ctx.translate(fx, fy);
+        ctx.rotate(rot);
+        ctx.lineWidth = 1.8 * u;
+        ctx.beginPath();
+        ctx.ellipse(0, 0, 7 * u, 4.1 * u, 0, 0, Math.PI * 2);
+        ctx.stroke();
+        ctx.beginPath();
+        ctx.moveTo(7 * u, 0);
+        ctx.lineTo(10.8 * u, -3.2 * u);
+        ctx.lineTo(10.8 * u, 3.2 * u);
+        ctx.closePath();
+        ctx.stroke();
+        ctx.beginPath();
+        ctx.arc(-1.8 * u, -0.8 * u, 0.8 * u, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.restore();
+      };
+      drawFish(17 * u, -26 * u, 0.3);
+      drawFish(23 * u, -12 * u, -0.3);
+
+      // cuadrante 3: mazorca
+      ctx.lineWidth = 1.9 * u;
+      ctx.beginPath();
+      ctx.ellipse(-19 * u, 14 * u, 5.4 * u, 9 * u, 0, 0, Math.PI * 2);
+      ctx.stroke();
+      ctx.lineWidth = 1.2 * u;
+      for (var uk = 0; uk < 4; uk++) {
+        ctx.beginPath();
+        ctx.moveTo(-23.5 * u, 8.5 * u + uk * 3.6 * u);
+        ctx.lineTo(-14.5 * u, 8.5 * u + uk * 3.6 * u);
+        ctx.stroke();
+      }
+      ctx.beginPath();
+      ctx.moveTo(-19 * u, 23 * u);
+      ctx.lineTo(-19 * u, 31 * u);
+      ctx.stroke();
+      ctx.beginPath();
+      ctx.moveTo(-19 * u, 26 * u);
+      ctx.quadraticCurveTo(-26 * u, 28 * u, -27 * u, 34 * u);
+      ctx.moveTo(-19 * u, 26 * u);
+      ctx.quadraticCurveTo(-12 * u, 28 * u, -11 * u, 34 * u);
+      ctx.stroke();
+
+      // cuadrante 4: agua
+      ctx.lineWidth = 1.8 * u;
+      for (var uw = 0; uw < 3; uw++) {
+        var uy = 8 * u + uw * 7 * u;
+        ctx.beginPath();
+        ctx.moveTo(9 * u, uy);
+        ctx.quadraticCurveTo(13.5 * u, uy - 3.6 * u, 18 * u, uy);
+        ctx.quadraticCurveTo(22.5 * u, uy + 3.6 * u, 27 * u, uy);
+        ctx.stroke();
+      }
+
+    } else if (kind === 'isof') {
+      // Logo ISOF: portátil con código y engranaje, a línea
+      ctx.strokeStyle = color;
+      ctx.fillStyle = color;
+      ctx.lineJoin = 'round';
+      ctx.lineWidth = 4.2 * u;
+
+      roundRect(ctx, -30 * u, -32 * u, 60 * u, 40 * u, 4 * u);
+      ctx.stroke();
+
+      roundRect(ctx, -40 * u, 12 * u, 80 * u, 7 * u, 3.5 * u);
+      ctx.stroke();
+
+      roundRect(ctx, -9 * u, 14.5 * u, 18 * u, 2 * u, 1 * u);
+      ctx.fill();
+
+      ctx.lineWidth = 3.6 * u;
+      ctx.beginPath();
+      ctx.moveTo(-13 * u, -25 * u);
+      ctx.lineTo(-21 * u, -13 * u);
+      ctx.lineTo(-13 * u, -1 * u);
+      ctx.moveTo(13 * u, -25 * u);
+      ctx.lineTo(21 * u, -13 * u);
+      ctx.lineTo(13 * u, -1 * u);
+      ctx.moveTo(5 * u, -26 * u);
+      ctx.lineTo(-5 * u, 0);
+      ctx.stroke();
+
+      // engranaje
+      var gx = 26 * u, gy = 12 * u;
+      ctx.lineWidth = 3.4 * u;
+      ctx.beginPath();
+      ctx.arc(gx, gy, 8.5 * u, 0, Math.PI * 2);
+      ctx.stroke();
+      ctx.beginPath();
+      ctx.arc(gx, gy, 3.2 * u, 0, Math.PI * 2);
+      ctx.stroke();
+      ctx.lineWidth = 4 * u;
+      for (var ug = 0; ug < 8; ug++) {
+        var uga = (ug / 8) * Math.PI * 2;
+        ctx.beginPath();
+        ctx.moveTo(gx + Math.cos(uga) * 9.5 * u, gy + Math.sin(uga) * 9.5 * u);
+        ctx.lineTo(gx + Math.cos(uga) * 13 * u, gy + Math.sin(uga) * 13 * u);
+        ctx.stroke();
+      }
+
+    } else if (kind === 'uadeo_txt') {
+      // Placa institucional: regla superior con remates y doble filete inferior
+      ctx.strokeStyle = color;
+      ctx.fillStyle = color;
+      var tw = 30 * u;
+      trackedText(ctx, 'UAdeO', '600 ' + Math.round(tw) + 'px "Oswald", "Arial Narrow", sans-serif', tw, 2.2 * u, color, 0, 0);
+
+      ctx.lineWidth = 2.4 * u;
+      ctx.beginPath();
+      ctx.moveTo(-54 * u, -26 * u);
+      ctx.lineTo(54 * u, -26 * u);
+      ctx.stroke();
+
+      [-54 * u, 54 * u].forEach(function (dx) {
+        ctx.save();
+        ctx.translate(dx, -26 * u);
+        ctx.rotate(Math.PI / 4);
+        ctx.fillRect(-2.4 * u, -2.4 * u, 4.8 * u, 4.8 * u);
+        ctx.restore();
+      });
+
+      ctx.lineWidth = 2.2 * u;
+      ctx.beginPath();
+      ctx.moveTo(-46 * u, 23 * u);
+      ctx.lineTo(46 * u, 23 * u);
+      ctx.stroke();
+
+      ctx.lineWidth = 1.2 * u;
+      ctx.beginPath();
+      ctx.moveTo(-30 * u, 28 * u);
+      ctx.lineTo(30 * u, 28 * u);
+      ctx.stroke();
+
+    } else if (kind === 'isof_txt') {
+      // Wordmark técnico con corchetes y cursor
+      var px = 28 * u;
+      trackedText(ctx, 'ISOF', '700 ' + Math.round(px) + 'px "Oswald", "Arial Narrow", sans-serif', px, 2.6 * u, color, 0, -2 * u);
+
+      ctx.strokeStyle = color;
+      ctx.lineWidth = 2.6 * u;
+      ctx.beginPath();
+      ctx.moveTo(-43 * u, -14 * u);
+      ctx.lineTo(-52 * u, 0);
+      ctx.lineTo(-43 * u, 14 * u);
+      ctx.moveTo(43 * u, -14 * u);
+      ctx.lineTo(52 * u, 0);
+      ctx.lineTo(43 * u, 14 * u);
+      ctx.stroke();
+
+      ctx.lineWidth = 2.4 * u;
+      ctx.beginPath();
+      ctx.moveTo(-36 * u, 24 * u);
+      ctx.lineTo(40 * u, 24 * u);
+      ctx.stroke();
+
+      ctx.fillRect(43 * u, 20.5 * u, 7 * u, 7 * u);
 
     } else if (kind === 'firma') {
       ctx.fillStyle = color;
@@ -867,6 +1277,49 @@
   }
   function fontUpper(fontId) { return D.byId(D.fonts, fontId).upper; }
 
+  /* ---------- emblemas con imagen o monograma tipográfico ---------- */
+  function drawWordmark(ctx, text, color, size, cx, cy) {
+    var px = size * 0.34;
+    ctx.save();
+    ctx.font = '700 ' + Math.round(px) + 'px "Oswald", "Arial Narrow", sans-serif';
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.fillStyle = color;
+    var gap = px * 0.07;
+    var chars = text.split('');
+    var total = 0;
+    chars.forEach(function (ch) { total += ctx.measureText(ch).width + gap; });
+    total -= gap;
+    var maxW = size * 1.30;
+    var sc = total > maxW ? maxW / total : 1;
+    ctx.translate(cx, cy);
+    ctx.scale(sc, sc);
+    var x = -total / 2;
+    chars.forEach(function (ch) {
+      var w = ctx.measureText(ch).width;
+      ctx.fillText(ch, x + w / 2, 0);
+      x += w + gap;
+    });
+    ctx.restore();
+  }
+
+  /* Dibuja cualquier emblema (vectorial, tipográfico o imagen) */
+  function renderEmblemArt(ctx, id, color, size, cx, cy) {
+    var e = D.byId(D.emblems, id);
+    if (e && e.text) {
+      drawWordmark(ctx, e.text, color, size, cx, cy);
+      return true;
+    }
+    drawEmblem(ctx, id, color, size, cx, cy);
+    return true;
+  }
+
+  function paintEmblem(ctx, id, style, color, size, cx, cy) {
+    styled(ctx, style, color, function (col) {
+      renderEmblemArt(ctx, id, col, size, cx, cy);
+    });
+  }
+
   /* ---------- dibujo frontal ---------- */
   function drawFront() {
     var c = art.front;
@@ -881,39 +1334,26 @@
     var thread = cfg.thread;
     var hasEmblem = cfg.emblem !== 'ninguno';
     var hasText = !!(cfg.text && cfg.text.trim());
-    var scale = cfg.textScale || 1;
+    var textScale = cfg.textScale || 1;
+    var emblemScale = cfg.emblemScale || 1;
 
-    var offX = cfg.placement === 'izquierda' ? -W * 0.19 : cfg.placement === 'derecha' ? W * 0.19 : 0;
-    var offY = (cfg.textY || 0) * H * 0.55;
+    var offX = cfg.placement === 'izquierda' ? -W * 0.17 : cfg.placement === 'derecha' ? W * 0.17 : 0;
+    var offY = (cfg.textY || 0) * H * 0.42;
     var cx = W / 2 + offX;
     var cy = H / 2 + offY;
 
-    // Parche PVC: fondo con borde
-    if (style === 'pvc') {
-      var pw = W * 0.50 * scale, ph = H * 0.62 * scale;
-      ctx.save();
-      ctx.translate(cx, cy - H * 0.03);
-      ctx.shadowColor = 'rgba(0,0,0,.6)';
-      ctx.shadowBlur = 10;
-      ctx.shadowOffsetY = 4;
-      roundRect(ctx, -pw / 2, -ph / 2, pw, ph, 26);
-      ctx.fillStyle = shade(cfg.colors.front, 0.10);
-      ctx.fill();
-      ctx.shadowColor = 'transparent';
-      ctx.lineWidth = 5;
-      ctx.strokeStyle = thread;
-      ctx.stroke();
-      ctx.restore();
-    }
-
-    var emblemSize = H * (hasText ? 0.34 : 0.52) * scale;
-    var emblemCy = hasText ? cy - H * 0.16 * scale : cy;
+    var emblemSize = H * (hasText ? 0.36 : 0.54) * emblemScale;
+    if (emblemSize > H * 0.72) emblemSize = H * 0.72;
+    var emblemCy = hasText ? cy - H * 0.17 : cy;
+    var half = emblemSize * 0.64;
+    if (emblemCy - half < 8) emblemCy = 8 + half;
+    if (emblemCy + half > H - 8) emblemCy = H - 8 - half;
 
     if (hasEmblem) {
       if (cfg.emblem === 'custom' && logoImage) {
         styled(ctx, style, thread, function (col) {
-          var maxW = W * 0.46 * scale;
-          var ratio = Math.min(maxW / logoImage.width, (H * 0.42 * scale) / logoImage.height);
+          var box = emblemSize * 1.08;
+          var ratio = Math.min(box / logoImage.width, box / logoImage.height);
           var dw = logoImage.width * ratio, dh = logoImage.height * ratio;
           ctx.save();
           ctx.globalAlpha = 0.98;
@@ -921,17 +1361,15 @@
           ctx.restore();
         });
       } else if (cfg.emblem !== 'custom') {
-        styled(ctx, style, thread, function (col) {
-          drawEmblem(ctx, cfg.emblem, col, emblemSize, cx, emblemCy);
-        });
+        paintEmblem(ctx, cfg.emblem, style, thread, emblemSize, cx, emblemCy);
       }
     }
 
     if (hasText) {
       var txt = cfg.text.trim();
       if (fontUpper(cfg.font)) txt = txt.toUpperCase();
-      var px = H * (hasEmblem ? 0.145 : 0.22) * scale;
-      var ty = hasEmblem ? cy + H * 0.24 * scale : cy;
+      var px = H * (hasEmblem ? 0.17 : 0.28) * textScale;
+      var ty = hasEmblem ? cy + H * 0.26 : cy;
       ctx.save();
       ctx.font = fontString(cfg.font, px, 1);
       ctx.textAlign = 'center';
@@ -956,7 +1394,61 @@
       ctx.restore();
     }
 
+    if (style === 'pvc') {
+      paintPatch(ctx, W, H);
+    }
+
     c.tex.needsUpdate = true;
+  }
+
+  /* Dibuja el fondo del parche detrás del bordado, ajustado a su tamaño real */
+  function paintPatch(ctx, W, H) {
+    var bb = inkBounds(ctx, W, H);
+    if (!bb) return;
+    var pad = Math.max(14, H * 0.035);
+    var x0 = Math.max(3, bb.x - pad);
+    var y0 = Math.max(3, bb.y - pad);
+    var x1 = Math.min(W - 3, bb.x + bb.w + pad);
+    var y1 = Math.min(H - 3, bb.y + bb.h + pad);
+    var w = x1 - x0, h = y1 - y0;
+    var radius = Math.min(30, Math.min(w, h) * 0.22);
+
+    ctx.save();
+    ctx.globalCompositeOperation = 'destination-over';
+    roundRect(ctx, x0, y0, w, h, radius);
+    ctx.fillStyle = shade(cfg.colors.front, 0.12);
+    ctx.fill();
+    ctx.restore();
+
+    ctx.save();
+    roundRect(ctx, x0, y0, w, h, radius);
+    ctx.lineWidth = Math.max(4, H * 0.008);
+    ctx.strokeStyle = cfg.thread;
+    ctx.stroke();
+    ctx.restore();
+  }
+
+  /* Caja de la tinta dibujada en el lienzo */
+  function inkBounds(ctx, W, H) {
+    var data;
+    try {
+      data = ctx.getImageData(0, 0, W, H).data;
+    } catch (e) {
+      return null;
+    }
+    var minX = W, minY = H, maxX = -1, maxY = -1;
+    for (var y = 0; y < H; y += 2) {
+      var row = y * W * 4;
+      for (var x = 0; x < W; x += 2) {
+        if (data[row + x * 4 + 3] > 16) {
+          if (x < minX) minX = x;
+          if (x > maxX) maxX = x;
+          if (y < minY) minY = y;
+          if (y > maxY) maxY = y;
+        }
+      }
+    }
+    return maxX < 0 ? null : { x: minX, y: minY, w: maxX - minX, h: maxY - minY };
   }
 
   function roundRect(ctx, x, y, w, h, r) {
@@ -986,25 +1478,14 @@
     var em = cfg.emblem === 'custom' ? 'monograma' : cfg.emblem;
     if (em === 'ninguno') em = 'monograma';
 
-    var size = H * 0.92;
+    var size = H * 0.58;
     var cx = W / 2, cy = H / 2;
 
-    if (style === 'pvc') {
-      var pw = W * 0.86, ph = H * 0.86;
-      ctx.save();
-      ctx.translate(cx, cy);
-      roundRect(ctx, -pw / 2, -ph / 2, pw, ph, 34);
-      ctx.fillStyle = shade(cfg.colors.front, 0.10);
-      ctx.fill();
-      ctx.lineWidth = 6;
-      ctx.strokeStyle = cfg.thread;
-      ctx.stroke();
-      ctx.restore();
-    }
+    paintEmblem(ctx, em, style, cfg.thread, size, cx, cy);
 
-    styled(ctx, style, cfg.thread, function (col) {
-      drawEmblem(ctx, em, col, size, cx, cy);
-    });
+    if (style === 'pvc') {
+      paintPatch(ctx, W, H);
+    }
     c.tex.needsUpdate = true;
   }
 
@@ -1150,6 +1631,26 @@
     return renderer.domElement.toDataURL('image/png');
   }
 
+  /* Miniatura cuadrada con fondo de estudio, para la lista de diseños */
+  function thumbnail(size) {
+    if (!renderer) return '';
+    var s = size || 240;
+    renderer.render(scene, camera);
+    var src = renderer.domElement;
+    var c = document.createElement('canvas');
+    c.width = c.height = s;
+    var x = c.getContext('2d');
+    var g = x.createRadialGradient(s * 0.5, s * 0.42, 2, s * 0.5, s * 0.52, s * 0.75);
+    g.addColorStop(0, '#1b1710');
+    g.addColorStop(0.6, '#0b0b0c');
+    g.addColorStop(1, '#050506');
+    x.fillStyle = g;
+    x.fillRect(0, 0, s, s);
+    var k = Math.min(s / src.width, s / src.height);
+    x.drawImage(src, (s - src.width * k) / 2, (s - src.height * k) / 2, src.width * k, src.height * k);
+    return c.toDataURL('image/jpeg', 0.72);
+  }
+
   function resize() {
     if (!renderer || !holderEl) return;
     var w = holderEl.clientWidth, h = holderEl.clientHeight;
@@ -1191,12 +1692,24 @@
   /* ======================================================================
      API pública
      ====================================================================== */
+  function artSignature() {
+    if (!art.front) return '';
+    var ctx2 = art.front.ctx;
+    var d;
+    try { d = ctx2.getImageData(0, 0, art.front.canvas.width, art.front.canvas.height).data; } catch (e) { return ''; }
+    var sum = 0;
+    for (var i = 3; i < d.length; i += 943) sum = (sum * 31 + d[i]) % 1000003;
+    return String(sum);
+  }
+
   global.KM = {
     init: init,
     update: update,
     setView: setView,
     toggleAutoRotate: toggleAutoRotate,
     screenshot: screenshot,
+    thumbnail: thumbnail,
+    artSignature: artSignature,
     resize: resize,
     setLogo: setLogo,
     redraw: redrawArt,

@@ -774,3 +774,103 @@ body.capture .stage::after { display: none; }
 /* ---------- Captura con fondo limpio (PNG transparente) ---------- */
 body.capture-clean { background: transparent !important; }
 body.capture-clean .stage { background: none !important; }
+
+/* ---------- Mis diseños ---------- */
+.modal__card--wide { width: min(760px, 100%); }
+.saved-save {
+  display: flex;
+  gap: 8px;
+  align-items: stretch;
+}
+.saved-save .input { flex: 1; }
+.saved-save .btn { flex: none; }
+.saved-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 10px;
+  max-height: 46vh;
+  overflow-y: auto;
+  padding-right: 2px;
+}
+.saved-grid::-webkit-scrollbar { width: 6px; }
+.saved-grid::-webkit-scrollbar-thumb { background: #2a2a2e; border-radius: 99px; }
+.saved-card {
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  background: #101013;
+  overflow: hidden;
+  display: flex;
+  flex-direction: column;
+}
+.saved-card__thumb {
+  aspect-ratio: 1 / 1;
+  background: #060607;
+  display: block;
+  width: 100%;
+  object-fit: cover;
+}
+.saved-card__body { padding: 8px 10px 10px; display: grid; gap: 2px; }
+.saved-card__name {
+  font-size: 11.5px;
+  font-weight: 600;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.saved-card__date { font-size: 9.5px; color: var(--muted-2); letter-spacing: .04em; }
+.saved-card__actions { display: flex; gap: 4px; margin-top: 7px; }
+.saved-card__actions button {
+  flex: 1;
+  padding: 6px 4px;
+  border-radius: 8px;
+  border: 1px solid var(--line);
+  font-size: 10px;
+  letter-spacing: .04em;
+  color: var(--muted);
+  transition: color .2s, border-color .2s, background-color .2s;
+}
+.saved-card__actions button:hover { color: var(--gold-lt); border-color: rgba(201,162,39,.5); }
+.saved-card__actions button[data-del]:hover { color: #e07a6a; border-color: rgba(224,122,106,.5); }
+.saved-empty {
+  padding: 26px 10px;
+  text-align: center;
+  font-size: 12px;
+  color: var(--muted-2);
+  border: 1px dashed var(--line-strong);
+  border-radius: 12px;
+  grid-column: 1 / -1;
+}
+.saved-note { font-size: 10.5px; color: var(--muted-2); line-height: 1.5; }
+
+@media (max-width: 560px) {
+  .saved-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .saved-save { flex-direction: column; }
+}
+
+/* ---------- Herramientas de color libre ---------- */
+.hex-tools { display: flex; align-items: center; gap: 6px; }
+.hex-input {
+  width: 96px;
+  padding: 8px 10px;
+  font-family: var(--display);
+  font-size: 12px;
+  letter-spacing: .08em;
+  text-transform: uppercase;
+  text-align: center;
+}
+.hex-input.is-error { border-color: #b3453a; }
+
+/* ---------- Rejilla de color: 10 columnas para que no queden sueltos ---------- */
+.swatches { grid-template-columns: repeat(10, minmax(0, 1fr)); gap: 5px; }
+
+/* ---------- Tarjetas de diseño compactas ---------- */
+.saved-card__thumb { aspect-ratio: 16 / 10; }
+.saved-card__body { padding: 6px 8px 8px; gap: 1px; }
+.saved-card__date { font-size: 9px; }
+.saved-card__actions { margin-top: 6px; gap: 3px; }
+.saved-card__actions button { padding: 5px 2px; font-size: 9px; }
+.saved-grid { gap: 8px; grid-template-columns: repeat(auto-fill, minmax(140px, 1fr)); }
+.saved-note { font-size: 10px; line-height: 1.45; }
+
+/* Rejilla de color adaptable: cada familia queda en una sola fila */
+.swatches { grid-template-columns: repeat(auto-fill, minmax(30px, 1fr)); }

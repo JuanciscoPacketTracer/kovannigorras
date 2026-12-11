@@ -10,9 +10,9 @@
     name: 'Kovanni Gorras',
     claim: 'Tu gorra, a tu gusto. Desde una sola pieza.',
     city: 'Guamúchil, Sinaloa',
-    email: 'hola@kovannigorras.mx',
-    instagram: '@kovannigorras',
-    instagramUrl: 'https://instagram.com/kovannigorras',
+    email: 'kovannigorras@gmail.com',
+    instagram: '@kovanni_gorras',
+    instagramUrl: 'https://instagram.com/kovanni_gorras',
     whatsapp: '526731234567',            // ← Cambia por el número real (52 + 10 dígitos)
     whatsappLabel: '+52 673 123 4567',   // ← Texto visible del mismo número
     hours: 'Lunes a sábado · 9:00 a 19:00 h',
@@ -23,38 +23,63 @@
   var silhouettes = [
     {
       id: 'snapback', name: 'Snapback Clásica', price: 349,
-      tagline: 'La más vendida',
       desc: 'Corona alta estructurada, visera plana y broche ajustable.',
-      params: { radius: 1.22, height: 1.18, depth: 1.07, visorAngle: 0.96, visorLength: 0.86, visorCurve: 0.22, visorDrop: 0.07, visorTilt: 0.01, visorThick: 0.050, meshBack: false, arch: true, button: 1 },
+      params: { radius: 1.22, height: 1.18, depth: 1.07, visorAngle: 0.86, visorLength: 0.86, visorCurve: 0.22, visorDrop: 0.07, visorTilt: 0.01, visorThick: 0.050, meshBack: false, arch: true, button: 1 },
       icon: '<path d="M10 38c0-15 30-15 30 0h14c2 0 2 4-1 4H10z"/><path d="M26 23v-2"/><circle cx="26" cy="19" r="2"/>'
     },
     {
       id: 'dadhat', name: 'Dad Hat Curva', price: 329,
-      tagline: 'Relajada',
       desc: 'Perfil bajo y suave, con visera pre-curvada y caída natural.',
-      params: { radius: 1.24, height: 1.04, depth: 1.05, visorAngle: 0.94, visorLength: 0.80, visorCurve: 0.38, visorDrop: 0.17, visorTilt: -0.03, visorThick: 0.045, meshBack: false, arch: false, button: 1 },
+      params: { radius: 1.24, height: 1.04, depth: 1.05, visorAngle: 0.84, visorLength: 0.80, visorCurve: 0.38, visorDrop: 0.17, visorTilt: -0.03, visorThick: 0.045, meshBack: false, arch: false, button: 1 },
       icon: '<path d="M11 38c0-13 27-13 27 0q11 1 18 8-9-3-18-4H11z"/><circle cx="25" cy="22" r="2"/>'
     },
     {
       id: 'trucker', name: 'Trucker Malla', price: 339,
-      tagline: 'Transpirable',
       desc: 'Frente rígido y paneles traseros de malla, ideal para bordado 3D.',
-      params: { radius: 1.24, height: 1.14, depth: 1.06, visorAngle: 0.96, visorLength: 0.82, visorCurve: 0.30, visorDrop: 0.11, visorTilt: 0.00, visorThick: 0.050, meshBack: true, arch: true, button: 1 },
+      params: { radius: 1.24, height: 1.14, depth: 1.06, visorAngle: 0.86, visorLength: 0.82, visorCurve: 0.30, visorDrop: 0.11, visorTilt: 0.00, visorThick: 0.050, meshBack: true, arch: true, button: 1 },
       icon: '<path d="M11 38c0-15 28-15 28 0q10 2 16 7-8-3-16-3H11z"/><path d="M24 23v12M17 27h10M15 32h11M20 23v12" opacity=".65"/>'
     },
     {
       id: 'runner', name: 'Runner 5 Paneles', price: 319,
-      tagline: 'Ligera',
       desc: 'Perfil compacto y visera corta; la opción más ligera del catálogo.',
-      params: { radius: 1.18, height: 0.99, depth: 1.08, visorAngle: 0.98, visorLength: 0.78, visorCurve: 0.16, visorDrop: 0.06, visorTilt: 0.02, visorThick: 0.042, meshBack: false, arch: false, button: 0.9 },
+      params: { radius: 1.18, height: 0.99, depth: 1.08, visorAngle: 0.88, visorLength: 0.78, visorCurve: 0.16, visorDrop: 0.06, visorTilt: 0.02, visorThick: 0.042, meshBack: false, arch: false, button: 0.9 },
       icon: '<path d="M12 37c0-14 26-14 26 0h18c1 0 1 4-2 4H12z"/><path d="M18 37c0-8 6-11 10-11"/>'
     },
     {
       id: 'vintage', name: 'Vintage Lavado', price: 359,
-      tagline: 'Edición especial',
       desc: 'Acabado envejecido, corona media y visera muy curva.',
-      params: { radius: 1.24, height: 1.10, depth: 1.06, visorAngle: 0.94, visorLength: 0.81, visorCurve: 0.40, visorDrop: 0.19, visorTilt: -0.04, visorThick: 0.046, meshBack: false, arch: true, button: 1 },
+      params: { radius: 1.24, height: 1.10, depth: 1.06, visorAngle: 0.84, visorLength: 0.81, visorCurve: 0.40, visorDrop: 0.19, visorTilt: -0.04, visorThick: 0.046, meshBack: false, arch: true, button: 1 },
       icon: '<path d="M12 37c0-14 27-14 27 0q10 1 17 8-9-3-17-4H12z"/><circle cx="26" cy="20" r="2"/><path d="M14 32c4 2 20 2 24 0" opacity=".6"/>'
+    },
+    {
+      id: 'fitted', name: 'Fitted Cerrada', price: 379,
+      desc: 'Seis paneles, copa alta y ajuste cerrado sin broche.',
+      params: { radius: 1.22, height: 1.04, depth: 1.05, width: 1.0, panels: 6, visorAngle: 0.84, visorLength: 0.77, visorCurve: 0.08, visorDrop: 0.05, visorTilt: 0.02, visorThick: 0.050, meshBack: false, arch: false, closure: 'closed', button: 1 },
+      icon: '<path d="M10 38c0-15 30-15 30 0h14c1 0 1 4-2 4H10z"/><path d="M12 34c8-5 32-5 40 0" opacity=".55"/>'
+    },
+    {
+      id: 'camper', name: 'Camper Boxy', price: 329,
+      desc: 'Cinco paneles de copa cuadrada y visera plana corta.',
+      params: { radius: 1.22, height: 1.00, depth: 1.06, width: 1.02, panels: 5, visorAngle: 0.86, visorLength: 0.68, visorCurve: 0.03, visorDrop: 0.03, visorTilt: 0.01, visorThick: 0.050, meshBack: false, arch: true, closure: 'snap', button: 1 },
+      icon: '<path d="M10 38c0-14 28-14 28 0h17c1 0 1 4-2 4H10z"/><path d="M22 24v14M34 24v14" opacity=".5"/>'
+    },
+    {
+      id: 'short', name: 'Short Brim', price: 319,
+      desc: 'Visera corta y compacta, copa media de seis paneles.',
+      params: { radius: 1.22, height: 0.98, depth: 1.05, width: 0.98, panels: 6, visorAngle: 0.88, visorLength: 0.52, visorCurve: 0.14, visorDrop: 0.06, visorTilt: 0.00, visorThick: 0.050, meshBack: false, arch: true, closure: 'snap', button: 1 },
+      icon: '<path d="M12 38c0-14 26-14 26 0h14c1 0 1 4-2 4H12z"/><path d="M10 44h40" opacity=".5"/>'
+    },
+    {
+      id: 'bucket', name: 'Bucket / Pescador', price: 339,
+      desc: 'Copa baja y ala perimetral caída, sin broche.',
+      params: { radius: 1.16, height: 0.90, depth: 1.04, width: 1.0, panels: 6, visorAngle: 0, visorLength: 0.42, visorCurve: -0.18, visorDrop: 0, visorTilt: 0, visorThick: 0.040, meshBack: false, arch: false, closure: 'none', brim: 'bucket', button: 0.85 },
+      icon: '<path d="M8 34c4-9 40-9 44 0l6 8c1 3-3 5-5 3-4-6-42-6-46 0-2 2-6 0-5-3z"/>'
+    },
+    {
+      id: 'corduroy', name: 'Corduroy Pana', price: 369,
+      desc: 'Seis paneles con visera curva y textura de pana.',
+      params: { radius: 1.22, height: 1.00, depth: 1.06, width: 1.0, panels: 6, visorAngle: 0.84, visorLength: 0.75, visorCurve: 0.20, visorDrop: 0.10, visorTilt: 0.00, visorThick: 0.050, meshBack: false, arch: true, closure: 'snap', button: 1 },
+      icon: '<path d="M10 38c0-14 28-14 28 0q10 1 16 7-8-3-16-4H10z"/><path d="M16 30v8M22 28v10M28 28v10M34 30v8" opacity=".55"/>'
     }
   ];
 
@@ -65,7 +90,9 @@
     { id: 'lona', name: 'Lona pesada', desc: 'Estructura firme, look workwear.', price: 35, roughness: 0.95, metalness: 0.0, bump: 0.016 },
     { id: 'pana', name: 'Pana acanalada', desc: 'Textura aterciopelada, muy temporada.', price: 45, roughness: 0.88, metalness: 0.04, bump: 0.022 },
     { id: 'mezclilla', name: 'Mezclilla', desc: 'Denim con caída y costuras visibles.', price: 40, roughness: 0.80, metalness: 0.05, bump: 0.018 },
-    { id: 'tecnica', name: 'Malla técnica', desc: 'Ultraligera y transpirable.', price: 30, roughness: 0.55, metalness: 0.12, bump: 0.012 }
+    { id: 'tecnica', name: 'Malla técnica', desc: 'Ultraligera y transpirable.', price: 30, roughness: 0.62, metalness: 0.04, bump: 0.012 },
+    { id: 'lana', name: 'Mezcla de lana', desc: 'Copa firme con acabado lanudo tipo fitted.', price: 55, roughness: 0.94, metalness: 0.0, bump: 0.014 },
+    { id: 'ripstop', name: 'Ripstop técnico', desc: 'Trama reforzada en rombos, muy ligera.', price: 30, roughness: 0.55, metalness: 0.05, bump: 0.009 }
   ];
 
   /* ---------------- Paleta ---------------- */
@@ -93,6 +120,7 @@
         { name: 'Oliva', hex: '#6B6B3A' },
         { name: 'Salvia', hex: '#9AA68C' },
         { name: 'Beige', hex: '#E7DCC8' },
+        { name: 'Caqui', hex: '#AC9C7D' },
         { name: 'Bronce', hex: '#8C6239' }
       ]
     },
@@ -105,6 +133,7 @@
         { name: 'Petróleo', hex: '#17424A' },
         { name: 'Índigo', hex: '#2A2A6B' },
         { name: 'Celeste', hex: '#BFD8E8' },
+        { name: 'Azul noche', hex: '#0B033F' },
         { name: 'Turquesa', hex: '#2C8C8C' },
         { name: 'Acero', hex: '#6C7E93' }
       ]
@@ -132,7 +161,10 @@
         { name: 'Coral', hex: '#E07A5F' },
         { name: 'Guinda', hex: '#5E1F32' },
         { name: 'Durazno', hex: '#EFC2A6' },
-        { name: 'Rosa', hex: '#EBC7C7' }
+        { name: 'Rosa', hex: '#EBC7C7' },
+        { name: 'Rojo cereza', hex: '#A91A2C' },
+        { name: 'Vino intenso', hex: '#801B40' },
+        { name: 'Rojo bandera', hex: '#AF1215' }
       ]
     },
     {
@@ -145,7 +177,8 @@
         { name: 'Champán', hex: '#E2C88C' },
         { name: 'Cobre', hex: '#B06A3B' },
         { name: 'Amarillo', hex: '#E3B93C' },
-        { name: 'Plata', hex: '#CFCFD3' }
+        { name: 'Plata', hex: '#CFCFD3' },
+        { name: 'Oro viejo oscuro', hex: '#A67C00' }
       ]
     }
   ];
@@ -209,6 +242,10 @@
     { id: 'corona', name: 'Corona Kovanni', desc: 'Emblema circular con corona de ramas.', price: 15, icon: '<circle cx="32" cy="32" r="22" stroke="currentColor" stroke-width="2.5" stroke-dasharray="9 4" fill="none"/><path d="M20 38c0-9 24-9 24 0h6H20z" fill="currentColor"/>' },
     { id: 'firma', name: 'Firma cursiva', desc: 'El nombre de la casa en script.', price: 10, icon: '<text x="32" y="40" text-anchor="middle" font-family="Great Vibes,cursive" font-size="26" fill="currentColor">Kovanni</text>' },
     { id: 'estrella', name: 'Estrella Sinaloa', desc: 'Destello de cuatro puntas.', price: 12, icon: '<path d="M32 12l4 16 16 4-16 4-4 16-4-16-16-4 16-4z" fill="currentColor"/>' },
+    { id: 'uadeo', name: 'Sello UAdeO', desc: 'Escudo institucional bordado a línea.', price: 25, icon: '<circle cx="32" cy="32" r="23" stroke-width="2.4" fill="none"/><circle cx="32" cy="32" r="18" stroke-width="1.3" fill="none"/><path d="M32 14v36M14 32h36" stroke-width="1.3"/><path d="M23 24a7 7 0 0114 0" stroke-width="1.6"/><path d="M18 42c2.6-2.6 5.2 2.6 7.8 0s5.2 2.6 7.8 0 5.2 2.6 7.8 0" stroke-width="1.3"/>' },
+    { id: 'isof', name: 'Logo ISOF', desc: 'Portátil con código y engranaje.', price: 25, icon: '<rect x="13" y="15" width="30" height="21" rx="2.5" stroke-width="2"/><path d="M9 41h34" stroke-width="2"/><path d="M21 21l-4 4 4 4M37 21l4 4-4 4M31 20l-4 11" stroke-width="1.5"/><circle cx="46" cy="41" r="7" stroke-width="2"/><circle cx="46" cy="41" r="2.4" stroke-width="1.5"/>' },
+    { id: 'uadeo_txt', name: 'UAdeO', desc: 'Placa tipográfica con reglas.', price: 10, icon: '<text x="32" y="40" text-anchor="middle" font-family="Oswald,sans-serif" font-weight="600" font-size="19" fill="currentColor">UAdeO</text><path d="M10 46h44" stroke="currentColor" stroke-width="1.6"/>' },
+    { id: 'isof_txt', name: 'ISOF', desc: 'Wordmark técnico con corchetes.', price: 10, icon: '<text x="32" y="38" text-anchor="middle" font-family="Oswald,sans-serif" font-weight="700" font-size="17" fill="currentColor">ISOF</text><path d="M12 16l-5 6 5 6M52 16l5 6-5 6M14 46h36" stroke="currentColor" stroke-width="1.6" fill="none"/>' },
     { id: 'ninguno', name: 'Sin emblema', desc: 'Solo texto o gorra limpia.', price: 0, icon: '<path d="M20 20l24 24M44 20L20 44" stroke="currentColor" stroke-width="2.5" stroke-linecap="round"/>' }
   ];
 
@@ -271,6 +308,7 @@
     font: 'oswald',
     thread: '#C9A227',
     textScale: 1,
+    emblemScale: 1,
     textY: 0,
     placement: 'centro',
     extras: { lateral: false, trasero: false, bolsa: false, caja: false },
@@ -289,6 +327,7 @@
       font: c.font,
       thread: c.thread,
       textScale: c.textScale,
+      emblemScale: c.emblemScale,
       textY: c.textY,
       placement: c.placement,
       extras: Object.assign({}, c.extras),
@@ -341,6 +380,56 @@
 
   /* ---------------- Presets para el catálogo / fotos ---------------- */
   var shots = [
+    {
+      id: 'shot-fitted', label: 'Fitted',
+      cfg: {
+        silhouette: 'fitted', fabric: 'lana',
+        colors: { crown: '#14213D', front: '#14213D', visor: '#0B0B0C', under: '#C9A227', details: '#C9A227', strap: '#14213D' },
+        technique: 'bordado3d', emblem: 'estrella', text: '', font: 'oswald', thread: '#E2C88C',
+        textScale: 1, textY: 0, placement: 'centro',
+        extras: { lateral: false, trasero: false, bolsa: false, caja: false }, size: 'lxl', quantity: 1
+      }
+    },
+    {
+      id: 'shot-camper', label: 'Camper',
+      cfg: {
+        silhouette: 'camper', fabric: 'ripstop',
+        colors: { crown: '#6B6B3A', front: '#6B6B3A', visor: '#4A523A', under: '#E7DCC8', details: '#C9A227', strap: '#6B6B3A' },
+        technique: 'bordado', emblem: 'monograma', text: '', font: 'oswald', thread: '#F3EFE6',
+        textScale: 1, textY: 0, placement: 'centro',
+        extras: { lateral: false, trasero: false, bolsa: false, caja: false }, size: 'ajustable', quantity: 1
+      }
+    },
+    {
+      id: 'shot-short', label: 'Short brim',
+      cfg: {
+        silhouette: 'short', fabric: 'gabardina',
+        colors: { crown: '#0B0B0C', front: '#0B0B0C', visor: '#0B0B0C', under: '#9E1B1B', details: '#C9A227', strap: '#0B0B0C' },
+        technique: 'bordado3d', emblem: 'uadeo', text: '', font: 'oswald', thread: '#C9A227',
+        textScale: 1, textY: 0, placement: 'centro',
+        extras: { lateral: false, trasero: false, bolsa: false, caja: false }, size: 'ajustable', quantity: 1
+      }
+    },
+    {
+      id: 'shot-bucket', label: 'Bucket',
+      cfg: {
+        silhouette: 'bucket', fabric: 'lona',
+        colors: { crown: '#D9CBB4', front: '#D9CBB4', visor: '#B08A5A', under: '#B08A5A', details: '#C9A227', strap: '#D9CBB4' },
+        technique: 'bordado', emblem: 'isof', text: '', font: 'oswald', thread: '#4B342A',
+        textScale: 1, textY: 0, placement: 'centro',
+        extras: { lateral: false, trasero: false, bolsa: false, caja: false }, size: 'ajustable', quantity: 1
+      }
+    },
+    {
+      id: 'shot-corduroy', label: 'Corduroy',
+      cfg: {
+        silhouette: 'corduroy', fabric: 'pana',
+        colors: { crown: '#7A5641', front: '#7A5641', visor: '#4B342A', under: '#C9A227', details: '#C9A227', strap: '#4B342A' },
+        technique: 'bordado3d', emblem: 'corona', text: '', font: 'oswald', thread: '#E2C88C',
+        textScale: 1, textY: 0, placement: 'centro',
+        extras: { lateral: false, trasero: false, bolsa: false, caja: false }, size: 'ajustable', quantity: 1
+      }
+    },
     {
       id: 'shot-snapback', label: 'Snapback',
       cfg: {
