@@ -41,7 +41,7 @@ El personalizador permite combinar:
 | Tejido | Gabardina, sarga, lona, pana, mezclilla, malla técnica, mezcla de lana y ripstop (8) |
 | Color | 6 zonas (corona, frente, visera, bajo visera, botón/ojales, broche) × 54 tonos + color libre |
 | Diseño | Bordado 3D, bordado plano, parche PVC, estampado DTF o sin aplicación; 9 emblemas (incluye sello UAdeO, logo ISOF y sus monogramas), logo propio, texto, tipografía, hilo, tamaño y posición |
-| Extras | Parche lateral, nombre trasero, bolsa, caja regalo, talla y cantidad |
+| Extras | Parche lateral y nombre trasero (en la gorra); bolsa de tela y caja de regalo en 3D, con los colores, el emblema y el texto de la gorra; talla y cantidad |
 
 El precio se recalcula en tiempo real, con descuentos por volumen (10 %, 18 % y 25 %).
 Cada diseño se puede guardar en una lista (con su logo), compartir por enlace y enviar por WhatsApp.
@@ -85,11 +85,29 @@ El personalizador acepta:
 | `tab` | `?tab=color` | Abre una pestaña concreta |
 | `resumen` | `?resumen=1` | Muestra el resumen de cotización |
 | `sorpresa` | `?sorpresa=1` | Arranca el modo sorpresa (un diseño aleatorio cada minuto) |
+| `bolsa` | `?bolsa=1` | Enciende la bolsa de tela desde el enlace |
+| `caja` | `?caja=1` | Enciende la caja de regalo desde el enlace |
 | `captura` | `?captura=shot-navy&vista=angle&fondo=limpio` | Modo fotografía: oculta la interfaz y deja solo la gorra sobre fondo transparente |
 | `captura=propio` | `?captura=propio&emblema=firma&tecnica=pvc` | Modo fotografía conservando el diseño indicado por los demás parámetros |
 
 El modo `captura` se usó para generar las imágenes del catálogo con Chrome en modo headless
 (`--default-background-color=00000000`).
+
+## Extras en 3D (bolsa y caja)
+
+Al activar **Bolsa de tela Kovanni** o **Caja regalo** en la pestaña *Extras*, la escena cambia:
+
+- Aparece una **malla 3D** del empaque junto a la gorra: una bolsa de tela con cordón y cuello
+  fruncido, o una caja rígida con tapa, cintas y lazo.
+- Los objetos son **más grandes que la gorra** (en ellos se guarda) y se colocan a los costados,
+  detrás del plano de la gorra para no taparla.
+- La **cámara se aleja sola** con una transición suave para encuadrar el conjunto, y vuelve a la
+  distancia normal cuando se apagan ambos extras. La transición respeta el giro manual: se calcula
+  sobre la dirección actual de la cámara y se cancela mientras el usuario arrastra.
+- Bolsa y caja **copian en vivo** el color base, el color de frente, los detalles y el hilo, además
+  del emblema (vectorial o logo propio) y el texto bordado. Cambiar cualquier opción los actualiza
+  al instante; apagar un extra elimina solo esa malla y reajusta el encuadre.
+- El precio sigue sumando los mismos conceptos de la tabla de extras ($25 bolsa, $35 caja).
 
 ## Notas técnicas
 

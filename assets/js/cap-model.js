@@ -13,6 +13,13 @@
   var raf = null;
   var autoRotate = false;
   var cameraAnim = null;
+  var userInteracting = false;
+  var pendingReframe = false;
+  var extrasGroup = null;
+  var bagGroup = null;
+  var boxGroup = null;
+  var extrasVisible = false;
+  var extraMats = { bagBody: null, bagString: null, bagLabel: null, boxBody: null, boxLid: null, boxRibbon: null, boxLabel: null };
 
   var cfg = null;
   var logoImage = null;
@@ -55,13 +62,23 @@
     controls.dampingFactor = 0.075;
     controls.enablePan = false;
     controls.minDistance = 2.2;
-    controls.maxDistance = 9.5;
+    controls.maxDistance = 22;
     controls.minPolarAngle = 0.18;
     controls.maxPolarAngle = Math.PI * 0.54;
     controls.target.set(0, 0.16, 0.05);
     controls.rotateSpeed = 0.85;
     controls.zoomSpeed = 0.7;
-    controls.addEventListener('start', function () { userMoved = true; });
+    controls.addEventListener('start', function () {
+      userMoved = true;
+      userInteracting = true;
+    });
+    controls.addEventListener('end', function () {
+      userInteracting = false;
+      if (pendingReframe) {
+        pendingReframe = false;
+        reframeNow();
+      }
+    });
 
     lights();
     floor();
@@ -85,10 +102,10 @@
     key.shadow.mapSize.set(1024, 1024);
     key.shadow.camera.near = 1;
     key.shadow.camera.far = 16;
-    key.shadow.camera.left = -3;
-    key.shadow.camera.right = 3;
-    key.shadow.camera.top = 3;
-    key.shadow.camera.bottom = -3;
+    key.shadow.camera.left = -6;
+    key.shadow.camera.right = 6;
+    key.shadow.camera.top = 6;
+    key.shadow.camera.bottom = -6;
     key.shadow.bias = -0.0008;
     scene.add(key);
 
@@ -317,6 +334,10 @@
 
   function build() {
     disposeRoot();
+    bagGroup = null;
+    boxGroup = null;
+    extrasGroup = null;
+    extraMats = { bagBody: null, bagString: null, bagLabel: null, boxBody: null, boxLid: null, boxRibbon: null, boxLabel: null };
     zoneMats = { crown: [], front: [], visor: [], under: [], details: [], strap: [] };
     artMats = { front: null, side: null, rear: null };
     extraObjects = { lateral: null, rear: null, strap: null, rim: null };
@@ -443,6 +464,8 @@
 
     root.position.y = -0.34;
     scene.add(root);
+
+    syncExtras(true);
 
     root.updateMatrixWorld(true);
     collectPoints();
@@ -796,6 +819,302 @@
   }
 
   /* ======================================================================
+     Extras de packaging: bolsa de tela y caja de regalo
+     ====================================================================== */
+  function disposeGroup(g) {
+    if (!g) return;
+    g.traverse(function (o) {
+      if (o.geometry) o.geometry.dispose();
+      if (o.material) {
+        if (Array.isArray(o.material)) o.material.forEach(function (m) { m.dispose(); });
+        else o.material.dispose();
+      }
+    });
+    if (g.parent) g.parent.remove(g);
+  }
+
+  function syncExtras(first) {
+    if (!root || !cfg) return;
+    if (!extrasGroup) {
+      extrasGroup = new THREE.Group();
+      root.add(extrasGroup);
+    }
+
+    var wantBag = !!cfg.extras.bolsa;
+    var wantBox = !!cfg.extras.caja;
+    var changed = false;
+
+    if (wantBag && !bagGroup) {
+      bagGroup = buildBag();
+      extrasGroup.add(bagGroup);
+      changed = true;
+    }
+    if (!wantBag && bagGroup) {
+      disposeGroup(bagGroup);
+      bagGroup = null;
+      changed = true;
+    }
+    if (wantBox && !boxGroup) {
+      boxGroup = buildBox();
+      extrasGroup.add(boxGroup);
+      changed = true;
+    }
+    if (!wantBox && boxGroup) {
+      disposeGroup(boxGroup);
+      boxGroup = null;
+      changed = true;
+    }
+
+    extrasVisible = wantBag || wantBox;
+    layoutExtras();
+    updateExtrasColors();
+    drawProductArt();
+
+    if (changed && !first) {
+      root.updateMatrixWorld(true);
+      collectPoints();
+      requestReframe();
+    }
+  }
+
+  function layoutExtras() {
+    var both = !!bagGroup && !!boxGroup;
+    if (bagGroup) {
+      bagGroup.position.set(both ? -3.15 : -2.85, 0, both ? -0.75 : -0.35);
+      bagGroup.rotation.y = 0.42;
+    }
+    if (boxGroup) {
+      boxGroup.position.set(both ? 3.35 : 3.05, 0, both ? -1.30 : -1.10);
+      boxGroup.rotation.y = -0.36;
+    }
+  }
+
+  /* Bolsa de tela con cordón */
+  function buildBag() {
+    var g = new THREE.Group();
+
+    var bodyMat = new THREE.MeshStandardMaterial({
+      color: cfg.colors.crown,
+      roughness: 0.9,
+      metalness: 0.02,
+      side: THREE.DoubleSide
+    });
+    var stringMat = new THREE.MeshStandardMaterial({
+      color: cfg.colors.details,
+      roughness: 0.45,
+      metalness: 0.35
+    });
+    extraMats.bagBody = bodyMat;
+    extraMats.bagString = stringMat;
+
+    var perfil = [
+      [0.002, 0.00], [0.17, 0.012], [0.29, 0.06], [0.355, 0.16],
+      [0.378, 0.34], [0.372, 0.52], [0.33, 0.68], [0.25, 0.80],
+      [0.16, 0.88], [0.142, 0.96]
+    ].map(function (p) { return new THREE.Vector2(p[0], p[1]); });
+
+    var body = new THREE.Mesh(new THREE.LatheGeometry(perfil, 44), bodyMat);
+    body.castShadow = true;
+    body.receiveShadow = true;
+    g.add(body);
+
+    // fruncido del cuello
+    var neck = new THREE.Mesh(new THREE.TorusGeometry(0.146, 0.023, 8, 26), stringMat);
+    neck.rotation.x = Math.PI / 2;
+    neck.position.y = 0.955;
+    neck.castShadow = true;
+    g.add(neck);
+
+    // cordones
+    [0.55, 2.3].forEach(function (a) {
+      var curva = new THREE.CatmullRomCurve3([
+        new THREE.Vector3(Math.cos(a) * 0.14, 0.96, Math.sin(a) * 0.14),
+        new THREE.Vector3(Math.cos(a) * 0.25, 0.84, Math.sin(a) * 0.25),
+        new THREE.Vector3(Math.cos(a) * 0.30, 0.62, Math.sin(a) * 0.30)
+      ]);
+      var cord = new THREE.Mesh(new THREE.TubeGeometry(curva, 14, 0.013, 6, false), stringMat);
+      cord.castShadow = true;
+      g.add(cord);
+    });
+
+    // etiqueta con el arte de la gorra
+    var labelMat = new THREE.MeshStandardMaterial({
+      map: art.pack.tex,
+      transparent: true,
+      roughness: 0.62,
+      metalness: 0.05,
+      depthWrite: false
+    });
+    extraMats.bagLabel = labelMat;
+    var label = new THREE.Mesh(new THREE.PlaneGeometry(0.28, 0.28), labelMat);
+    label.position.set(0, 0.45, 0.386);
+    label.renderOrder = 2;
+    g.add(label);
+
+    // La gorra cabe dentro: la bolsa es más grande que la corona
+    g.scale.setScalar(2.95);
+    return g;
+  }
+
+  /* Caja rígida con tapa y lazo */
+  function buildBox() {
+    var g = new THREE.Group();
+
+    var baseMat = new THREE.MeshStandardMaterial({ color: cfg.colors.crown, roughness: 0.6, metalness: 0.06 });
+    var lidMat = new THREE.MeshStandardMaterial({ color: cfg.colors.front, roughness: 0.5, metalness: 0.1 });
+    var ribbonMat = new THREE.MeshStandardMaterial({ color: cfg.colors.details, roughness: 0.32, metalness: 0.6 });
+    extraMats.boxBody = baseMat;
+    extraMats.boxLid = lidMat;
+    extraMats.boxRibbon = ribbonMat;
+
+    var base = new THREE.Mesh(new THREE.BoxGeometry(0.62, 0.34, 0.62), baseMat);
+    base.position.y = 0.17;
+    base.castShadow = true;
+    base.receiveShadow = true;
+    g.add(base);
+
+    var lid = new THREE.Mesh(new THREE.BoxGeometry(0.66, 0.12, 0.66), lidMat);
+    lid.position.y = 0.40;
+    lid.castShadow = true;
+    lid.receiveShadow = true;
+    g.add(lid);
+
+    // cintas cruzadas sobre la tapa
+    [[0.69, 0.035, 0.09], [0.09, 0.035, 0.69]].forEach(function (d) {
+      var band = new THREE.Mesh(new THREE.BoxGeometry(d[0], d[1], d[2]), ribbonMat);
+      band.position.y = 0.465;
+      band.castShadow = true;
+      g.add(band);
+    });
+
+    // lazo
+    [-1, 1].forEach(function (s) {
+      var loop = new THREE.Mesh(new THREE.TorusGeometry(0.052, 0.014, 8, 20), ribbonMat);
+      loop.position.set(s * 0.055, 0.525, 0);
+      loop.rotation.y = Math.PI / 2;
+      loop.rotation.z = s * 0.55;
+      loop.castShadow = true;
+      g.add(loop);
+    });
+    var knot = new THREE.Mesh(new THREE.SphereGeometry(0.032, 14, 10), ribbonMat);
+    knot.position.y = 0.515;
+    g.add(knot);
+
+    // etiqueta frontal
+    var labelMat = new THREE.MeshStandardMaterial({
+      map: art.pack.tex,
+      transparent: true,
+      roughness: 0.62,
+      metalness: 0.05,
+      depthWrite: false
+    });
+    extraMats.boxLabel = labelMat;
+    var label = new THREE.Mesh(new THREE.PlaneGeometry(0.30, 0.30), labelMat);
+    label.position.set(0, 0.17, 0.313);
+    label.renderOrder = 2;
+    g.add(label);
+
+    // Caja de gorra: más ancha y profunda que la gorra
+    g.scale.setScalar(3.9);
+    return g;
+  }
+
+  function updateExtrasColors() {
+    if (!cfg) return;
+    if (extraMats.bagBody) setMatColor(extraMats.bagBody, cfg.colors.crown);
+    if (extraMats.bagString) setMatColor(extraMats.bagString, cfg.colors.details);
+    if (extraMats.boxBody) setMatColor(extraMats.boxBody, cfg.colors.crown);
+    if (extraMats.boxLid) setMatColor(extraMats.boxLid, cfg.colors.front);
+    if (extraMats.boxRibbon) setMatColor(extraMats.boxRibbon, cfg.colors.details);
+  }
+
+  /* Emblema + texto sobre la bolsa y la caja */
+  function drawProductArt() {
+    var c = art.pack;
+    if (!c || !cfg) return;
+    var ctx = c.ctx;
+    var W = c.canvas.width;
+    var H = c.canvas.height;
+    ctx.clearRect(0, 0, W, H);
+
+    var tech = D.byId(D.techniques, cfg.technique);
+    if (tech.style === 'none') {
+      c.tex.needsUpdate = true;
+      return;
+    }
+
+    var hasEmblem = cfg.emblem !== 'ninguno';
+    var hasText = !!(cfg.text && cfg.text.trim());
+    var size = H * (hasText ? 0.52 : 0.72);
+    var cy = hasText ? H * 0.42 : H * 0.5;
+
+    if (hasEmblem) {
+      if (cfg.emblem === 'custom' && logoImage) {
+        var box = size * 1.05;
+        var ratio = Math.min(box / logoImage.width, box / logoImage.height);
+        var dw = logoImage.width * ratio;
+        var dh = logoImage.height * ratio;
+        ctx.save();
+        ctx.shadowColor = 'rgba(0,0,0,.45)';
+        ctx.shadowBlur = 6;
+        ctx.drawImage(logoImage, W / 2 - dw / 2, cy - dh / 2, dw, dh);
+        ctx.restore();
+      } else if (cfg.emblem !== 'custom') {
+        paintEmblem(ctx, cfg.emblem, tech.style, cfg.thread, size, W / 2, cy);
+      }
+    }
+
+    if (hasText) {
+      var txt = cfg.text.trim();
+      if (fontUpper(cfg.font)) txt = txt.toUpperCase();
+      var px = H * 0.11;
+      ctx.save();
+      ctx.font = fontString(cfg.font, px, 1);
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      var maxW = W * 0.74;
+      var measured = ctx.measureText(txt).width;
+      var ty = cy + size * 0.52;
+      ctx.translate(W / 2, ty);
+      if (measured > maxW) ctx.scale(maxW / measured, 1);
+      styled(ctx, tech.style, cfg.thread, function (col) {
+        ctx.fillStyle = col;
+        ctx.fillText(txt, 0, 0);
+      });
+      ctx.restore();
+    }
+
+    c.tex.needsUpdate = true;
+  }
+
+  /* Encuadre suave al aparecer o desaparecer los extras */
+  function requestReframe() {
+    if (userInteracting) {
+      pendingReframe = true;
+      return;
+    }
+    reframeNow();
+  }
+
+  function reframeNow() {
+    if (!root || !camera) return;
+    var dir = camera.position.clone().sub(controls.target);
+    if (dir.lengthSq() < 1e-6) dir.set(0, 0.4, 1);
+    dir.normalize();
+    var f = fitFor(dir);
+    if (!f) return;
+    stopCameraAnim();
+    cameraAnim = {
+      from: camera.position.clone(),
+      to: f.pos,
+      tFrom: controls.target.clone(),
+      tTo: f.target,
+      t: 0,
+      speed: 0.045
+    };
+  }
+
+  /* ======================================================================
      Actualización (colores / textura)
      ====================================================================== */
   function setMatColor(mat, hex) {
@@ -815,6 +1134,7 @@
       var seamColor = mix(cfg.colors.crown, cfg.colors.details, 0.14);
       zoneMats.seam.forEach(function (m) { setMatColor(m, seamColor); });
     }
+    updateExtrasColors();
   }
 
   function structuralSignature(c) {
@@ -829,6 +1149,7 @@
       build();
     } else {
       updateColors();
+      syncExtras(false);
       redrawArt();
       if (artMats.front) {
         var tech = D.byId(D.techniques, config.technique);
@@ -848,6 +1169,7 @@
     art.front = makeCanvas(1024, 740);
     art.side = makeCanvas(512, 512);
     art.rear = makeCanvas(1024, 320);
+    art.pack = makeCanvas(512, 512);
   }
 
   function makeCanvas(w, h) {
@@ -865,6 +1187,7 @@
     drawFront();
     drawSide();
     drawRear();
+    drawProductArt();
   }
 
   /* ---------- utilidades de color ---------- */
@@ -1537,7 +1860,11 @@
       Math.sin(v.el),
       Math.cos(v.az) * Math.cos(v.el)
     ).normalize();
+    return fitFor(dir);
+  }
 
+  /* Encuadra desde una dirección concreta (permite conservar el giro del usuario) */
+  function fitFor(dir) {
     if (!root || !cloud.length) return null;
 
     var worldUp = new THREE.Vector3(0, 1, 0);
@@ -1596,7 +1923,7 @@
       target.addScaledVector(up, midV * d);
     }
 
-    d = Math.max(2.0, Math.min(9.0, d * 1.02));
+    d = Math.max(2.0, Math.min(20.0, d * 1.02));
     return {
       pos: target.clone().add(dir.clone().multiplyScalar(d)),
       target: target
@@ -1671,7 +1998,7 @@
   function animate() {
     raf = requestAnimationFrame(animate);
     if (cameraAnim) {
-      cameraAnim.t += 0.075;
+      cameraAnim.t += (cameraAnim.speed || 0.075);
       var e = 1 - Math.pow(1 - Math.min(1, cameraAnim.t), 3);
       camera.position.lerpVectors(cameraAnim.from, cameraAnim.to, e);
       controls.target.lerpVectors(cameraAnim.tFrom, cameraAnim.tTo, e);
@@ -1710,6 +2037,7 @@
     screenshot: screenshot,
     thumbnail: thumbnail,
     artSignature: artSignature,
+    extrasState: function () { return { bag: !!bagGroup, box: !!boxGroup, visible: extrasVisible }; },
     resize: resize,
     setLogo: setLogo,
     redraw: redrawArt,

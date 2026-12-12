@@ -1120,6 +1120,8 @@
           state.technique = tech.id;
           extremes();
           refresh();
+          var st = window.KM.extrasState ? window.KM.extrasState() : null;
+          if (!st || !st.bag || !st.box) errs.push('extras perdidos: ' + s.id + '/' + tech.id);
         });
       });
     });
@@ -1194,6 +1196,9 @@
     if (_em && D.emblems.some(function (x) { return x.id === _em; })) state.emblem = _em;
     if (params.get('texto')) state.text = params.get('texto').slice(0, 18);
     if (params.get('hilo')) state.thread = params.get('hilo');
+
+    if (params.get('bolsa')) state.extras.bolsa = params.get('bolsa') !== '0';
+    if (params.get('caja')) state.extras.caja = params.get('caja') !== '0';
 
     var silParam = params.get('silueta');    if (silParam) {
       var ok = D.silhouettes.some(function (s) { return s.id === silParam; });
