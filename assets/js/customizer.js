@@ -14,6 +14,28 @@
   var customLogo = null;
   var lastQuote = D.quote(state);
   var surpriseTimer = null;
+  var PREFS_KEY = 'kovanni.prefs.v1';
+  var prefs = { spin: 20, surprise: 60 };
+
+  function loadPrefs() {
+    try {
+      var raw = localStorage.getItem(PREFS_KEY);
+      if (!raw) return;
+      var o = JSON.parse(raw);
+      if (o && isFinite(o.spin)) prefs.spin = Math.min(90, Math.max(5, Number(o.spin)));
+      if (o && isFinite(o.surprise)) prefs.surprise = Math.min(300, Math.max(15, Number(o.surprise)));
+    } catch (e) { /* valores por defecto */ }
+  }
+
+  function savePrefs() {
+    try { localStorage.setItem(PREFS_KEY, JSON.stringify(prefs)); } catch (e) { /* sin persistencia */ }
+  }
+
+  function intervalLabel(sec) {
+    if (sec < 60) return sec + ' s';
+    var min = sec / 60;
+    return min === 1 ? '1 minuto' : min + ' minutos';
+  }
   var captureMode = false;
 
   /* ======================================================================
@@ -776,8 +798,9 @@
     if (b) {
       b.classList.remove('is-on');
       b.setAttribute('aria-pressed', 'false');
-      b.title = 'Diseño sorpresa cada minuto';
+      b.title = 'Diseño sorpresa cada ' + intervalLabel(prefs.surprise);
     }
+    syncSettingsUI();
     if (!silent) toast('Modo sorpresa desactivado');
   }
 
@@ -789,8 +812,44 @@
       b.title = 'Modo sorpresa activo · toca para detenerlo';
     }
     randomDesign(true);
-    surpriseTimer = setInterval(function () { randomDesign(); }, 60000);
-    toast('Modo sorpresa: un diseño nuevo cada minuto');
+    surpriseTimer = setInterval(function () { randomDesign(); }, prefs.surprise * 1000);
+    syncSettingsUI();
+    toast('Modo sorpresa: un diseño nuevo cada ' + intervalLabel(prefs.surprise));
+  }
+
+  function restartSurpriseTimer() {
+    if (!surpriseTimer) return;
+    clearInterval(surpriseTimer);
+    surpriseTimer = setInterval(function () { randomDesign(); }, prefs.surprise * 1000);
+  }
+
+  function syncSettingsUI() {
+    if ($('#spin-range')) {
+      $('#spin-range').value = prefs.spin;
+      $('#spin-value').textContent = prefs.spin + '°/s';
+    }
+    if ($('#surprise-every')) {
+      $('#surprise-every').value = String(prefs.surprise);
+      $('#surprise-value').textContent = intervalLabel(prefs.surprise);
+    }
+    var rotating = !!(window.KM && window.KM.autoRotate);
+    if ($('#sw-rotate')) $('#sw-rotate').setAttribute('aria-checked', rotating ? 'true' : 'false');
+    $('#btn-rotate').classList.toggle('is-on', rotating);
+    if ($('#sw-surprise')) $('#sw-surprise').setAttribute('aria-checked', surpriseTimer ? 'true' : 'false');
+    if ($('#btn-surprise')) {
+      $('#btn-surprise').classList.toggle('is-on', !!surpriseTimer);
+      if (!surpriseTimer) $('#btn-surprise').title = 'Diseño sorpresa cada ' + intervalLabel(prefs.surprise);
+    }
+  }
+
+  function toggleSettings(force) {
+    var el = $('#stage-settings');
+    if (!el) return;
+    var open = (typeof force === 'boolean') ? force : el.hidden;
+    el.hidden = !open;
+    $('#btn-settings').setAttribute('aria-expanded', String(open));
+    $('#btn-settings').classList.toggle('is-on', open);
+    if (open) syncSettingsUI();
   }
 
   function toggleSurprise() {
@@ -861,8 +920,40 @@
     });
 
     $('#btn-rotate').addEventListener('click', function () {
-      var on = window.KM.toggleAutoRotate();
-      this.classList.toggle('is-on', on);
+      window.KM.toggleAutoRotate();
+      syncSettingsUI();
+    });
+
+    /* --- Ajustes de vista previa --- */
+    $('#btn-settings').addEventListener('click', function () { toggleSettings(); });
+    $('#btn-close-settings').addEventListener('click', function () { toggleSettings(false); });
+
+    $('#sw-rotate').addEventListener('click', function () {
+      window.KM.toggleAutoRotate();
+      syncSettingsUI();
+    });
+
+    $('#spin-range').addEventListener('input', function (e) {
+      prefs.spin = Number(e.target.value);
+      window.KM.setSpinSpeed(prefs.spin);
+      savePrefs();
+      syncSettingsUI();
+    });
+
+    $('#sw-surprise').addEventListener('click', function () { toggleSurprise(); });
+
+    $('#surprise-every').addEventListener('change', function (e) {
+      prefs.surprise = Number(e.target.value);
+      savePrefs();
+      restartSurpriseTimer();
+      syncSettingsUI();
+      var b = $('#btn-surprise');
+      if (b) b.title = surpriseTimer ? 'Modo sorpresa activo · toca para detenerlo' : 'Diseño sorpresa cada ' + intervalLabel(prefs.surprise);
+      if (surpriseTimer) toast('Ahora un diseño nuevo cada ' + intervalLabel(prefs.surprise));
+    });
+
+    document.addEventListener('keydown', function (e) {
+      if (e.key === 'Escape') toggleSettings(false);
     });
 
     $('#btn-shot').addEventListener('click', downloadImage);
@@ -1142,6 +1233,18 @@
         refresh();
       });
     });
+    probe('giro', function () {
+      window.KM.setSpinSpeed(75);
+      window.KM.toggleAutoRotate(true);
+      var d = window.KM.debug();
+      if (d.spin !== 75 || !d.autoRotate) errs.push('giro no aplicado');
+      window.KM.setSpinSpeed(500);
+      if (window.KM.debug().spin !== 180) errs.push('giro sin limite');
+      window.KM.setSpinSpeed(0);
+      if (window.KM.debug().spin !== 0) errs.push('giro cero');
+      window.KM.toggleAutoRotate(false);
+      window.KM.setSpinSpeed(20);
+    });
     probe('reset', function () { state = mergeState(D.clone(base)); refresh(); });
     probe('random', randomDesign);
     document.documentElement.setAttribute('data-selftest', errs.length ? errs.join(' | ') : 'OK');
@@ -1167,6 +1270,21 @@
     renderExtras();
     renderSizes();
     initTabs();
+    loadPrefs();
+
+    // Parámetros de vista previa
+    var giroParam = parseInt(params.get('giro'), 10);
+    var girar = false;
+    if (isFinite(giroParam)) {
+      prefs.spin = Math.min(90, Math.max(5, giroParam));
+      girar = giroParam > 0;
+    }
+    var surpresaParam = params.get('sorpresa');
+    if (surpresaParam && surpresaParam !== '1') {
+      var cada = parseInt(surpresaParam, 10);
+      if (isFinite(cada)) prefs.surprise = Math.min(300, Math.max(15, cada));
+    }
+
     initEvents();
 
     // Estado inicial: enlace > diseño guardado > predeterminado
@@ -1215,6 +1333,9 @@
     }
 
     window.KM.init($('#canvas-holder'));
+    window.KM.setSpinSpeed(prefs.spin);
+    if (girar) window.KM.toggleAutoRotate(true);
+    syncSettingsUI();
 
     if (params.get('captura')) {
       initCapture(params);
@@ -1243,11 +1364,14 @@
     if (params.get('selftest')) {
       setTimeout(runSelfTest, 1800);
     }
-    if (params.get('sorpresa')) {
+    if (surpresaParam) {
       setTimeout(startSurprise, 900);
     }
     if (params.get('misd')) {
       setTimeout(openSaved, 600);
+    }
+    if (params.get('ajustes')) {
+      setTimeout(function () { toggleSettings(true); }, 400);
     }
   }
 

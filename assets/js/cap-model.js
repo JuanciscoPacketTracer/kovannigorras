@@ -12,6 +12,8 @@
   var scene, camera, renderer, controls, root, holderEl;
   var raf = null;
   var autoRotate = false;
+  var spinDegPerSec = 20;
+  var lastFrameTime = 0;
   var cameraAnim = null;
   var userInteracting = false;
   var pendingReframe = false;
@@ -1952,6 +1954,14 @@
     return autoRotate;
   }
 
+  /* Velocidad del giro automático en grados por segundo */
+  function setSpinSpeed(degPerSec) {
+    var v = Number(degPerSec);
+    if (!isFinite(v)) return spinDegPerSec;
+    spinDegPerSec = Math.max(0, Math.min(180, v));
+    return spinDegPerSec;
+  }
+
   function screenshot() {
     if (!renderer) return '';
     renderer.render(scene, camera);
@@ -2007,7 +2017,10 @@
     } else {
       controls.update();
     }
-    if (autoRotate && root) root.rotation.y += 0.006;
+    var ahora = (global.performance && global.performance.now) ? global.performance.now() : Date.now();
+    var dt = lastFrameTime ? Math.min(0.08, (ahora - lastFrameTime) / 1000) : 0.016;
+    lastFrameTime = ahora;
+    if (autoRotate && root) root.rotation.y += spinDegPerSec * Math.PI / 180 * dt;
     if (renderer && scene && camera) renderer.render(scene, camera);
   }
 
@@ -2034,6 +2047,7 @@
     update: update,
     setView: setView,
     toggleAutoRotate: toggleAutoRotate,
+    setSpinSpeed: setSpinSpeed,
     screenshot: screenshot,
     thumbnail: thumbnail,
     artSignature: artSignature,
@@ -2052,7 +2066,10 @@
         cam: camera.position.toArray().map(function (n) { return +n.toFixed(2); }),
         target: controls.target.toArray().map(function (n) { return +n.toFixed(2); }),
         fitted: f ? f.pos.toArray().map(function (n) { return +n.toFixed(2); }) : null,
-        view: currentView
+        view: currentView,
+        spin: spinDegPerSec,
+        autoRotate: autoRotate,
+        rotationY: root ? +root.rotation.y.toFixed(3) : 0
       };
     },
     get autoRotate() { return autoRotate; }

@@ -78,6 +78,9 @@
         <button type="button" data-view="top">Superior</button>
       </div>
       <div class="stage-actions">
+        <button class="icon-btn" id="btn-settings" type="button" title="Ajustes de vista previa" aria-label="Ajustes de vista previa" aria-expanded="false">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3.2"/><path d="M19.4 15a1.6 1.6 0 00.3 1.8l.1.1a2 2 0 11-2.8 2.8l-.1-.1a1.6 1.6 0 00-1.8-.3 1.6 1.6 0 00-1 1.5V21a2 2 0 11-4 0v-.1a1.6 1.6 0 00-1-1.5 1.6 1.6 0 00-1.8.3l-.1.1a2 2 0 11-2.8-2.8l.1-.1a1.6 1.6 0 00.3-1.8 1.6 1.6 0 00-1.5-1H3a2 2 0 110-4h.1a1.6 1.6 0 001.5-1 1.6 1.6 0 00-.3-1.8l-.1-.1a2 2 0 112.8-2.8l.1.1a1.6 1.6 0 001.8.3H9a1.6 1.6 0 001-1.5V3a2 2 0 114 0v.1a1.6 1.6 0 001 1.5 1.6 1.6 0 001.8-.3l.1-.1a2 2 0 112.8 2.8l-.1.1a1.6 1.6 0 00-.3 1.8V9a1.6 1.6 0 001.5 1H21a2 2 0 110 4h-.1a1.6 1.6 0 00-1.5 1z"/></svg>
+        </button>
         <button class="icon-btn" id="btn-surprise" type="button" title="Diseño sorpresa cada minuto" aria-label="Diseño sorpresa cada minuto" aria-pressed="false">
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M12 7.5V12l3 1.8"/></svg>
         </button>
@@ -88,6 +91,39 @@
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 9a2 2 0 012-2h1.2a2 2 0 001.7-.9l.8-1.2A2 2 0 0110.4 4h3.2a2 2 0 011.7.9l.8 1.2a2 2 0 001.7.9H19a2 2 0 012 2v9a2 2 0 01-2 2H5a2 2 0 01-2-2V9z"/><circle cx="12" cy="13" r="3.2"/></svg>
         </button>
       </div>
+    </div>
+
+    <!-- AJUSTES DE VISTA PREVIA -->
+    <div class="stage-settings" id="stage-settings" hidden>
+      <div class="stage-settings__head">
+        <span>Vista previa</span>
+        <button class="icon-btn icon-btn--close" id="btn-close-settings" type="button" aria-label="Cerrar ajustes">✕</button>
+      </div>
+
+      <div class="setting-row">
+        <span>Giro automático</span>
+        <button class="switch" id="sw-rotate" type="button" role="switch" aria-checked="false" aria-label="Giro automático"></button>
+      </div>
+      <div class="setting-field">
+        <label for="spin-range">Velocidad <b id="spin-value">20°/s</b></label>
+        <input type="range" id="spin-range" min="5" max="90" step="5" value="20">
+      </div>
+
+      <div class="setting-row">
+        <span>Diseño sorpresa</span>
+        <button class="switch" id="sw-surprise" type="button" role="switch" aria-checked="false" aria-label="Diseño sorpresa"></button>
+      </div>
+      <div class="setting-field">
+        <label for="surprise-every">Cambiar cada <b id="surprise-value">60 s</b></label>
+        <select class="select2" id="surprise-every">
+          <option value="15">15 segundos</option>
+          <option value="30">30 segundos</option>
+          <option value="60" selected>1 minuto</option>
+          <option value="120">2 minutos</option>
+          <option value="300">5 minutos</option>
+        </select>
+      </div>
+      <p class="setting-note">Se guarda solo en este navegador.</p>
     </div>
   </section>
 

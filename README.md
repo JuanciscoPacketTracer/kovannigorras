@@ -46,7 +46,7 @@ El personalizador permite combinar:
 El precio se recalcula en tiempo real, con descuentos por volumen (10 %, 18 % y 25 %).
 Cada diseño se puede guardar en una lista (con su logo), compartir por enlace y enviar por WhatsApp.
 
-**Modo sorpresa:** el botón del reloj en el escenario genera un diseño aleatorio nuevo cada minuto
+**Modo sorpresa:** el botón del reloj en el escenario genera un diseño aleatorio nuevo cada cierto tiempo (configurable: 15 s, 30 s, 1, 2 o 5 minutos)
 (silueta, tejido, técnica, colores, emblema y extras). Se detiene solo en cuanto tocas cualquier
 opción, para no borrar lo que estabas armando.
 
@@ -84,7 +84,9 @@ El personalizador acepta:
 | `diseno` | `?diseno=shot-olive` | Carga un diseño de demostración |
 | `tab` | `?tab=color` | Abre una pestaña concreta |
 | `resumen` | `?resumen=1` | Muestra el resumen de cotización |
-| `sorpresa` | `?sorpresa=1` | Arranca el modo sorpresa (un diseño aleatorio cada minuto) |
+| `sorpresa` | `?sorpresa=1` o `?sorpresa=30` | Arranca el modo sorpresa; con número fija el intervalo en segundos (15–300) |
+| `giro` | `?giro=40` | Enciende el giro automático a esa velocidad en grados por segundo (5–90) |
+| `ajustes` | `?ajustes=1` | Abre el panel de ajustes de vista previa |
 | `bolsa` | `?bolsa=1` | Enciende la bolsa de tela desde el enlace |
 | `caja` | `?caja=1` | Enciende la caja de regalo desde el enlace |
 | `captura` | `?captura=shot-navy&vista=angle&fondo=limpio` | Modo fotografía: oculta la interfaz y deja solo la gorra sobre fondo transparente |
@@ -92,6 +94,19 @@ El personalizador acepta:
 
 El modo `captura` se usó para generar las imágenes del catálogo con Chrome en modo headless
 (`--default-background-color=00000000`).
+
+## Velocidad de giro y modo sorpresa
+
+El botón de engranaje del escenario abre el panel **Vista previa**, donde se ajusta:
+
+- **Giro automático** (interruptor) y su **velocidad**, de 5 a 90 grados por segundo. El giro usa
+  delta de tiempo, así que se ve igual de fluido a 60 o a 144 Hz.
+- **Diseño sorpresa** (interruptor) y **cada cuánto** cambia: 15 s, 30 s, 1, 2 o 5 minutos. Si se
+  cambia el intervalo con el modo activo, el temporizador se reinicia sin cortar el diseño actual.
+
+Ambos valores se guardan en el navegador (`kovanni.prefs.v1`) y no forman parte del diseño: no se
+incluyen en el enlace compartido ni en los diseños guardados, así que cada visitante puede ajustar
+su propia experiencia.
 
 ## Extras en 3D (bolsa y caja)
 
