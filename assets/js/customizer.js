@@ -877,7 +877,7 @@
     state.thread = isLight(base) ? '#0B0B0C' : (Math.random() > 0.6 ? '#F3EFE6' : '#C9A227');
     state.text = '';
     refresh();
-    window.KM.setView('angle');
+    // Se conserva el giro actual de la gorra y la cámara del usuario
     if (!quiet) toast('Diseño sorpresa generado');
   }
 
@@ -1232,6 +1232,16 @@
         state.size = 'medida';
         refresh();
       });
+    });
+    probe('giro-persistente', function () {
+      window.KM.toggleAutoRotate(false);
+      window.KM.setRotation(1.234);
+      state.silhouette = D.silhouettes[(D.silhouettes.indexOf(D.byId(D.silhouettes, state.silhouette)) + 1) % D.silhouettes.length].id;
+      refresh();
+      if (Math.abs(window.KM.debug().rotationY - 1.234) > 0.001) errs.push('el giro se reinicio al reconstruir');
+      state.silhouette = base.silhouette;
+      refresh();
+      window.KM.setRotation(0);
     });
     probe('giro', function () {
       window.KM.setSpinSpeed(75);

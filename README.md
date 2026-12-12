@@ -103,6 +103,8 @@ El botón de engranaje del escenario abre el panel **Vista previa**, donde se aj
   delta de tiempo, así que se ve igual de fluido a 60 o a 144 Hz.
 - **Diseño sorpresa** (interruptor) y **cada cuánto** cambia: 15 s, 30 s, 1, 2 o 5 minutos. Si se
   cambia el intervalo con el modo activo, el temporizador se reinicia sin cortar el diseño actual.
+- El cambio de diseño sorpresa **conserva el giro de la gorra y la cámara** donde el usuario los
+  dejó: solo cambian colores, silueta y emblema.
 
 Ambos valores se guardan en el navegador (`kovanni.prefs.v1`) y no forman parte del diseño: no se
 incluyen en el enlace compartido ni en los diseños guardados, así que cada visitante puede ajustar

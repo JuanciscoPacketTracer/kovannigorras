@@ -13,6 +13,7 @@
   var raf = null;
   var autoRotate = false;
   var spinDegPerSec = 20;
+  var spinAngle = 0;
   var lastFrameTime = 0;
   var cameraAnim = null;
   var userInteracting = false;
@@ -464,6 +465,7 @@
     if (cfg.extras.lateral) buildPatch(P, 'side');
     if (cfg.extras.trasero) buildPatch(P, 'rear');
 
+    root.rotation.y = spinAngle;
     root.position.y = -0.34;
     scene.add(root);
 
@@ -1954,6 +1956,14 @@
     return autoRotate;
   }
 
+  function setRotation(rad) {
+    var v = Number(rad);
+    if (!isFinite(v)) return spinAngle;
+    spinAngle = v;
+    if (root) root.rotation.y = v;
+    return spinAngle;
+  }
+
   /* Velocidad del giro automático en grados por segundo */
   function setSpinSpeed(degPerSec) {
     var v = Number(degPerSec);
@@ -2020,7 +2030,10 @@
     var ahora = (global.performance && global.performance.now) ? global.performance.now() : Date.now();
     var dt = lastFrameTime ? Math.min(0.08, (ahora - lastFrameTime) / 1000) : 0.016;
     lastFrameTime = ahora;
-    if (autoRotate && root) root.rotation.y += spinDegPerSec * Math.PI / 180 * dt;
+    if (autoRotate && root) {
+      root.rotation.y += spinDegPerSec * Math.PI / 180 * dt;
+    }
+    if (root) spinAngle = root.rotation.y;
     if (renderer && scene && camera) renderer.render(scene, camera);
   }
 
@@ -2048,6 +2061,7 @@
     setView: setView,
     toggleAutoRotate: toggleAutoRotate,
     setSpinSpeed: setSpinSpeed,
+    setRotation: setRotation,
     screenshot: screenshot,
     thumbnail: thumbnail,
     artSignature: artSignature,
